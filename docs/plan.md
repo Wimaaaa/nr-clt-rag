@@ -20,19 +20,25 @@ inciso).
 | 2. NR-12 | extraction, structural and fixed chunking, load, vector search | 0003, 0004, 0005 | done |
 | 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
-| 5. Evaluation | `eval/questions.jsonl` (20 to 30), recall@5 and MRR in 4 configurations | to write | **next** |
+| 5. Evaluation | `eval/questions.jsonl` (30), recall@5 and MRR@10 in 10 configurations | 0008 | **in progress** (default search decision open) |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | to write | pending |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
 
-## State on 2026-12-02, end of phase 4
+## State on 2026-12-02, phase 5 runner done
 
 **Verified:**
+- Evaluation (ADR 0008): `eval/questions.jsonl` has 30 questions (11 paraphrase, 15
+  vocabulary, 4 reference), expected refs checked against the extracted text.
+  `python -m src.eval.run --save eval/results.md` runs 10 configurations in about a minute
+  for one embedding call. Latest results in `eval/results.md`: structural vector+refs is best
+  (recall@5 0.90, MRR@10 0.84, 862 tokens), hybrid 0.87 / 0.70 / 1196, structural beats
+  fixed on MRR and tokens. Full-text with OR between lexemes lowers ranks through RRF;
+  `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
+- `hybrid_search.search()` accepts a precomputed `vector` and `ft_norm`; the CLI is unchanged.
 - Supabase: Postgres 17.12, pgvector 0.8.2, unaccent; tables `sources`, `chunks`,
   `model_usage`. Migrations 001 to 004 applied (003: text search config `pt_unaccent`; 004:
   stopwords dropped before `unaccent`; `tsv` and its GIN index recreated each time).
-- `eval/questions.jsonl` started with 6 questions (format in `eval/README.md`); the user will
-  add their own.
 - Hybrid search (`src/retrieval/hybrid_search.py`, ADR 0007): full-text with OR between
   lexemes + vector, top 20 of each fused by RRF k = 60; references named in the question are
   pinned first (`ref_lookup.py`, equality against `metadata.refs`, NR headings fall back to
@@ -47,8 +53,8 @@ inciso).
   caput's first line) and 559 fixed chunks loaded with embeddings.
 - Vector search on the CLT: "limite de horas extras" -> art. 59 first; "vender parte das
   férias" -> art. 143 first (structural). Details in ADR 0003.
-- Ledger: USD 0.0244 spent in total (each full CLT load, both strategies, costs USD 0.0073;
-  loaded twice this session).
+- Ledger: USD 0.0245 spent in total (each full CLT load, both strategies, costs USD 0.0073;
+  an evaluation run costs about USD 0.000007).
 
 **Known limitations of the CLT extraction (accepted):**
 - Tables are kept only when they continue a sentence (art. 580 rates); the annexed tables
@@ -61,21 +67,22 @@ inciso).
 **Known limitations of the hybrid search (accepted, see ADR 0007):**
 - A question that is only a reference ("o que diz o art. 59-A?") returns the pinned chunk and
   then noise; phase 7's `get_item` covers it.
-- `ts_rank_cd` has no length normalization; the evaluation can test normalization 1 or 32.
+- `ts_rank_cd` has no length normalization; normalization did not help (ADR 0008).
+- `nr12-guards` ("proteção nas partes que podem machucar" -> 12.5.1) fails in every
+  configuration: vector returns items that presuppose guards (12.5.11, Anexo XI). Kept as a
+  known miss; the answer key is not adjusted to the search.
 - Refs below parágrafo level (inciso, alínea: "art. 482, alínea f") fall back to the article.
 - Negation is lost in full-text ("não" is a stopword); vector search still carries it.
 
-**Next (phase 5, evaluation):**
-1. Complete `eval/questions.jsonl` to 20 to 30 questions over CLT and NR-12, each with expected refs
-   taken from the extracted text (not from memory). Mix paraphrase questions (vocabulary
-   differs from the law), vocabulary questions, and a few naming a provision; some typed
-   without accents.
-2. A runner computing recall@5 and MRR, matching a result when any expected ref is in its
-   `refs`. Configurations: {structural, fixed} x {vector, hybrid}; also report hybrid
-   `--no-refs` so the shortcut's effect is separate from RRF's.
-3. Embedding calls go through the ledger; cache the question embeddings per run so the four
-   configurations do not pay four times.
-4. ADR for the evaluation method (English + `pt-br/`).
+**Next (finish phase 5):**
+1. The user adds their own questions, including rare exact-term ones (standard codes such as
+   "NBR 14153", specific machine names, "CTPS"), where full-text should help. Expected refs
+   from the extracted text. Rerun and save `eval/results.md`.
+2. Decide the default search: keep hybrid, switch to vector+refs, or weight the full-text
+   list lower in RRF (e.g. 0.5). Any choice tuned on this set needs the new questions first,
+   or it is fitted to 30 self-written questions. The decision supersedes part of ADR 0007:
+   new ADR (English + `pt-br/`), and `hybrid_search` default changed accordingly.
+3. Then phase 6 (NR-10, NR-11) or phase 7 (agent), by the deadline's cut order.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
@@ -118,7 +125,7 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and start phase 5 (evaluation).
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and finish phase 5 (evaluation).
 Explain the decisions as you go, in Portuguese; I want to learn chunking and search
 hands-on.
 ```

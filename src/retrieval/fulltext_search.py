@@ -11,10 +11,15 @@ import argparse
 from src.retrieval.vector_search import Result, connect
 
 CONFIG = "pt_unaccent"  # must match the generated column chunks.tsv (sql/schema.sql)
+# ts_rank_cd normalization flags (bitmask): 0 none, 1 divide by 1 + log(length),
+# 2 divide by length, 4 divide by mean harmonic distance between extents.
+# 32 only maps to 0..1 and does not change the order.
+NORMALIZATION = 0
 
 
 def search_fulltext(conn, question: str, strategy: str = "structural",
-                    sources: list[str] | None = None, k: int = 20) -> list[Result]:
+                    sources: list[str] | None = None, k: int = 20,
+                    normalization: int = NORMALIZATION) -> list[Result]:
     where, params = "", [question, strategy]
     if sources:
         where, params = "and source = any(%s)", [question, strategy, sources]
@@ -25,7 +30,7 @@ def search_fulltext(conn, question: str, strategy: str = "structural",
         f"""with q as (select replace(plainto_tsquery('{CONFIG}', %s)::text,
                                       ' & ', ' | ')::tsquery as tq)
             select id, source, ref, metadata->'refs', hierarchy, content,
-                   ts_rank_cd(tsv, q.tq) as rank
+                   ts_rank_cd(tsv, q.tq, {int(normalization)}) as rank
             from chunks, q
             where strategy = %s and tsv @@ q.tq {where}
             order by rank desc, id

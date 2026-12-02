@@ -26,6 +26,7 @@ python -m src.index.load NR-12           # embeddings + load (goes through the l
 python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources NR-12]
 python -m src.retrieval.hybrid_search "question" [--mode hybrid|vector|fulltext] [--no-refs] [--explain] [--full]
 python -m src.retrieval.ref_lookup "question"   # exact-reference shortcut alone
+python -m src.eval.run [--save eval/results.md] [--only ID ...] [--summary-only]
 python -m tests.test_ref_lookup          # reference parsing cases (no database)
 python -m scripts.usage                  # spend by operation and model
 ```

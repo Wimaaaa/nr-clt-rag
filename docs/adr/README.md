@@ -18,5 +18,6 @@ To change a decision, write a new ADR and mark the old one "superseded by NNNN".
 | [0005](0005-vector-index.md) | Partial HNSW per strategy, with iterative scan | accepted |
 | [0006](0006-usage-ledger-and-spending-cap.md) | Model usage ledger and spending cap | accepted |
 | [0007](0007-hybrid-search-rrf.md) | Hybrid search (RRF k = 60), accent-insensitive full-text, exact-reference shortcut | accepted |
+| [0008](0008-retrieval-evaluation.md) | Retrieval evaluation by expected refs, recall@5 and MRR@10 | accepted |
 
-Planned: agent with citations; evaluation method.
+Planned: agent with citations.

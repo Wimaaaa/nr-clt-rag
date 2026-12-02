@@ -18,5 +18,6 @@ Para mudar uma decisão, escreva uma ADR nova e marque a antiga como "substituí
 | [0005](0005-indice-vetorial.md) | HNSW parcial por estratégia, com varredura iterativa | aceita |
 | [0006](0006-ledger-de-uso-e-teto-de-gasto.md) | Ledger de uso de modelos e teto de gasto | aceita |
 | [0007](0007-busca-hibrida-rrf.md) | Busca híbrida (RRF k = 60), full-text sem acentos, atalho por referência exata | aceita |
+| [0008](0008-avaliacao-da-busca.md) | Avaliação da busca por refs esperadas, recall@5 e MRR@10 | aceita |
 
-Previstas: agente com citações; método de avaliação.
+Prevista: agente com citações.

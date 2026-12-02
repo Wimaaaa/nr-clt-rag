@@ -9,7 +9,9 @@ have to be put on the same scale. Chunks the question names ("art. 482") are pin
 """
 import argparse
 
-from src.retrieval.fulltext_search import search_fulltext
+import numpy as np
+
+from src.retrieval.fulltext_search import NORMALIZATION, search_fulltext
 from src.retrieval.ref_lookup import search_refs
 from src.retrieval.vector_search import Result, connect, embed_question, search_vector
 
@@ -30,14 +32,19 @@ def rrf(lists: dict[str, list[Result]], k: int = RRF_K) -> list[Result]:
 
 
 def search(conn, question: str, strategy: str = "structural", sources: list[str] | None = None,
-           k: int = 5, mode: str = "hybrid", refs: bool = True) -> list[Result]:
+           k: int = 5, mode: str = "hybrid", refs: bool = True,
+           vector: np.ndarray | None = None, ft_norm: int = NORMALIZATION) -> list[Result]:
+    """`vector`: the question's embedding, if already computed (the evaluation reuses it).
+    `ft_norm`: ts_rank_cd normalization flags for the full-text list."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     lists: dict[str, list[Result]] = {}
     if mode in ("hybrid", "vector"):
-        lists["vector"] = search_vector(conn, embed_question(question), strategy, sources, DEPTH)
+        if vector is None:
+            vector = embed_question(question)
+        lists["vector"] = search_vector(conn, vector, strategy, sources, DEPTH)
     if mode in ("hybrid", "fulltext"):
-        lists["fulltext"] = search_fulltext(conn, question, strategy, sources, DEPTH)
+        lists["fulltext"] = search_fulltext(conn, question, strategy, sources, DEPTH, ft_norm)
     ranked = rrf(lists)
 
     pinned = search_refs(conn, question, strategy, sources, k) if refs else []

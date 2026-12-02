@@ -1,13 +1,15 @@
 # Evaluation questions
 
-`questions.jsonl`: one question per line. The runner (phase 5, not written yet) will compute
-recall@5 and MRR per configuration.
+`questions.jsonl`: one question per line. `python -m src.eval.run --save eval/results.md`
+computes recall@5 and MRR@10 per configuration (method in ADR 0008); `--only ID ...` runs a
+subset, `--summary-only` drops the per-question table. The runner stops if an expected ref
+has no chunk.
 
 | Field | Meaning |
 |---|---|
 | `id` | short unique name |
 | `question` | as a user would type it (accents optional, colloquial is fine) |
-| `expected` | refs that answer it, exactly as in `metadata.refs` (`art. 59`, `art. 59, § 2º`, `12.1.4`, `Anexo VIII:2.7`); a result counts as a hit if any of its refs is in this list |
+| `expected` | refs that answer it, exactly as in `metadata.refs` (`art. 59`, `art. 59, § 2º`, `12.1.4`, `Anexo VIII:2.7`), at the most specific level that answers; a result counts as a hit if any of its refs is in this list (equality, children do not count) |
 | `source` | `CLT` or `NR-12` (later NR-10, NR-11) |
 | `kind` | `paraphrase` (words differ from the law), `vocabulary` (uses the law's words), `reference` (names a provision) |
 | `note` | why the question is interesting, optional |
