@@ -50,29 +50,28 @@ class Item:
 def _linhas_com_pagina(pdf_path) -> list[tuple[int, str]]:
     doc = pymupdf.open(pdf_path)
     linhas = []
-    titulo_pendente = False
+    titulo_pendente, titulo_idx = False, None
     for num, pagina in enumerate(doc, start=1):
         for linha in pagina.get_text().splitlines():
             linha = linha.strip()
             if linha == CABECALHO:
                 continue
-            # O marcador de anexo e a linha de título seguinte nem sempre têm linha em
-            # branco em volta; força cada um a ser um parágrafo próprio.
+            # O marcador de anexo e o título seguinte nem sempre têm linha em branco
+            # em volta; força cada um a ser um parágrafo próprio.
             if RE_ANEXO.match(linha):
                 linhas += [(num, ""), (num, linha), (num, "")]
-                titulo_pendente = True
+                titulo_pendente, titulo_idx = True, None
                 continue
             if titulo_pendente and linha:
-                # títulos de anexo vêm em maiúsculas e podem ocupar mais de uma linha
-                if linhas[-1][1] and linhas[-1][1].isupper() and linha.isupper():
-                    linhas[-1] = (num, f"{linhas[-1][1]} {linha}")
+                if linha.isupper():  # título em maiúsculas, possivelmente em várias linhas
+                    if titulo_idx is None:
+                        linhas += [(num, linha), (num, "")]
+                        titulo_idx = len(linhas) - 2
+                    else:
+                        n0, t0 = linhas[titulo_idx]
+                        linhas[titulo_idx] = (n0, f"{t0} {linha}")
                     continue
-                if linhas[-1][1] and not linha.isupper():
-                    linhas.append((num, ""))
-                    titulo_pendente = False
-                else:
-                    linhas.append((num, linha))
-                    continue
+                titulo_pendente = False
             linhas.append((num, linha))
         linhas.append((num, ""))  # quebra de página também separa parágrafos
     return linhas
