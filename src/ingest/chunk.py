@@ -1,7 +1,9 @@
 """Build chunks from the extracted items, in two comparable strategies (ADR 0003).
 
-Usage: python -m src.ingest.chunk NR-12 [...]
+Usage: python -m src.ingest.chunk NR-12 CLT [...]
 Output: data/interim/chunks-<source>-<strategy>.jsonl
+
+The CLT has its own structural strategy (structural_clt): one chunk per article.
 
 - structural: one chunk per regulation item. Short items (< MIN_TOKENS) merge into their
   parent item, or into the previous chunk of the same section; long items (> MAX_TOKENS)
@@ -142,10 +144,91 @@ def structural(source_id: str) -> list[Chunk]:
     return chunks
 
 
-def fixed(source_id: str) -> list[Chunk]:
-    """Baseline: character windows over the clean text, in document order."""
-    source = get_source(source_id)
-    pieces, spans, pos = [], [], 0
+def _clt_parts(article: dict) -> list[list[dict]]:
+    """Group an article's provisions into parts of up to ~PART_TARGET tokens.
+
+    A provision longer than that on its own (art. 611-B caput, 30 incisos) is cut by line,
+    and every piece after the first repeats the provision's opening line.
+    """
+    pieces = []
+    for p in article["provisions"]:
+        if count_tokens(p["text"]) <= PART_TARGET:
+            pieces.append(p)
+            continue
+        lead, *lines = p["text"].split("\n")
+        for i, text in enumerate(_split_lines(lines, PART_TARGET - count_tokens(lead))):
+            pieces.append({"ref": p["ref"], "text": (lead if i == 0 else f"{lead} [...]") + "\n" + text})
+    parts, current, size = [], [], 0
+    for piece in pieces:
+        t = count_tokens(piece["text"])
+        if current and size + t > PART_TARGET:
+            parts.append(current)
+            current, size = [], 0
+        current.append(piece)
+        size += t
+    if current:
+        parts.append(current)
+    return parts
+
+
+def _split_lines(lines: list[str], budget: int) -> list[str]:
+    groups, current, size = [], [], 0
+    for line in lines:
+        t = count_tokens(line)
+        if current and size + t > budget:
+            groups.append("\n".join(current))
+            current, size = [], 0
+        current.append(line)
+        size += t
+    if current:
+        groups.append("\n".join(current))
+    return groups
+
+
+def structural_clt() -> list[Chunk]:
+    """One chunk per article; above MAX_TOKENS, parts by parágrafo repeating the caput's lead.
+
+    Short articles are not merged (unlike NR items): even the shortest is a full sentence
+    ("Art. 911. Esta Consolidação entrará em vigor ..."), and the article is the citation unit.
+    Annotations ("Redação dada pela Lei nº 13.467, de 2017") stay out of the indexed text:
+    repeated in hundreds of articles, they would pull vectors and full-text search towards
+    "laws that amended" instead of the subject.
+    """
+    source = get_source("CLT")
+    chunks: list[Chunk] = []
+    for article in _items("CLT"):
+        divisions = [d for d in (article["title"], article["chapter"], article["section"]) if d]
+        path = ["CLT - " + source["title"], *divisions]
+        if article["heading"]:
+            path.append(article["heading"])
+        whole = "\n".join(p["text"] for p in article["provisions"])
+        if count_tokens(whole) <= MAX_TOKENS:
+            parts = [article["provisions"]]
+        else:
+            parts = _clt_parts(article)
+        caput_lead = article["provisions"][0]["text"].split("\n")[0]
+        for i, part in enumerate(parts, start=1):
+            content = "\n".join(p["text"] for p in part)
+            if part[0]["ref"] != article["ref"]:  # a part without the caput repeats its lead
+                content = f"{caput_lead} [...]\n{content}"
+            refs = list(dict.fromkeys([article["ref"], *(p["ref"] for p in part)]))
+            extra = {"part": f"{i}/{len(parts)}"} if len(parts) > 1 else {}
+            chunks.append(Chunk(
+                strategy="structural", source="CLT", ref=article["ref"], position=len(chunks),
+                hierarchy=" > ".join([*path, article["ref"]]),
+                section_title=article["section"] or article["chapter"] or article["title"],
+                content=content, indexed_text=" > ".join(path) + "\n" + content,
+                metadata={"refs": refs, "title": article["title"], "chapter": article["chapter"],
+                          "section": article["section"], "heading": article["heading"],
+                          "amendments": list(dict.fromkeys(article["annotations"])),
+                          "version": source["version"], "valid_until": source["valid_until"],
+                          "source_url": source["url"], **extra}))
+    return chunks
+
+
+def _nr_document(source_id: str) -> list[tuple[list[str], str, list[str]]]:
+    """NR text in reading order: (headers that open here, item text, refs)."""
+    units = []
     block = section = None
     for item in _items(source_id):
         headers = []
@@ -154,11 +237,40 @@ def fixed(source_id: str) -> list[Chunk]:
         if item["section_title"] != section and item["section_title"]:
             headers.append(item["section_title"])
         block, section = item["block"], item["section_title"]
+        units.append((headers, _content(item), [item["ref"]]))
+    return units
+
+
+def _clt_document() -> list[tuple[list[str], str, list[str]]]:
+    """CLT text in reading order, one unit per provision (caput or parágrafo)."""
+    units = []
+    current = {"title": None, "chapter": None, "section": None}
+    for article in _items("CLT"):
+        headers = []
+        for level in current:  # a new título resets capítulo and seção, as in the source
+            if article[level] != current[level]:
+                current[level] = article[level]
+                if article[level]:
+                    headers.append(article[level])
+        if article["heading"]:
+            headers.append(article["heading"])
+        for p in article["provisions"]:
+            refs = [article["ref"]] if p["ref"] == article["ref"] else [article["ref"], p["ref"]]
+            units.append((headers, p["text"], refs))
+            headers = []
+    return units
+
+
+def fixed(source_id: str) -> list[Chunk]:
+    """Baseline: character windows over the clean text, in document order."""
+    source = get_source(source_id)
+    units = _clt_document() if source_id == "CLT" else _nr_document(source_id)
+    pieces, spans, pos = [], [], 0
+    for headers, content, refs in units:
         for line in headers:
             pieces.append(line)
             pos += len(line) + 2
-        content = _content(item)
-        spans.append((pos, pos + len(content), item["ref"]))
+        spans.append((pos, pos + len(content), refs))
         pieces.append(content)
         pos += len(content) + 2
     text = "\n\n".join(pieces)
@@ -170,7 +282,7 @@ def fixed(source_id: str) -> list[Chunk]:
             space = text.rfind(" ", start + SIZE - 100, end)
             end = space if space > start else end
         window = text[start:end].strip()
-        refs = [ref for a, b, ref in spans if a < end and b > start]
+        refs = list(dict.fromkeys(r for a, b, rs in spans if a < end and b > start for r in rs))
         chunks.append(Chunk(
             strategy="fixed", source=source_id, ref=None, position=len(chunks),
             hierarchy=source["title"], section_title=None, content=window,
@@ -198,7 +310,8 @@ def save(chunks: list[Chunk], source_id: str, strategy: str) -> None:
 
 def main(sources: list[str]) -> None:
     for source_id in sources:
-        save(structural(source_id), source_id, "structural")
+        save(structural_clt() if source_id == "CLT" else structural(source_id),
+             source_id, "structural")
         save(fixed(source_id), source_id, "fixed")
 
 

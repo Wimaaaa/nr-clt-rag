@@ -18,74 +18,88 @@ inciso).
 |---|---|---|---|
 | 1. Foundation | database, schema, hashed download, usage ledger | 0001, 0002, 0006 | done |
 | 2. NR-12 | extraction, structural and fixed chunking, load, vector search | 0003, 0004, 0005 | done |
-| 3. CLT | extraction, chunking by article, load | 0003, 0004 | **in progress** |
-| 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | to write | pending |
+| 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
+| 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | to write | **next** |
 | 5. Evaluation | `eval/questions.jsonl` (20 to 30), recall@5 and MRR in 4 configurations | to write | pending |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | to write | pending |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
 
-## State on 2026-12-02, night
+## State on 2026-12-02, late night
 
 **Verified:**
 - Supabase: Postgres 17.12, pgvector 0.8.2; tables `sources`, `chunks`, `model_usage`.
-  Migrations 001 (English names, ledger history preserved) and 002 (cost precision) applied.
-- `data/sources.json`: NR-10 (2019), NR-11 (2016), NR-12 (Portaria MTE 344/2024), CLT, hashed.
-- NR-12: 1014 items extracted (body, 12 annexes, glossary with 135 terms); 997 structural and
-  395 fixed chunks loaded with embeddings.
-- Vector search (`python -m src.retrieval.vector_search "question"`) returns items 12.6.x for
-  "parada de emergência" and Anexo VIII for "prensas".
-- The English rename reproduced the previous results exactly (same counts and similarities).
-- Ledger: USD 0.0098 spent (two NR-12 loads plus a few queries).
-- CLT: `extract_clt` produces 837 articles with título, capítulo and seção, no struck wording.
+  Migrations 001 and 002 applied.
+- `data/sources.json`: NR-10 (2019), NR-11 (2016), NR-12 (Portaria MTE 344/2024), CLT.
+  HTML sources are hashed without `<script>` (CLT `e0856c86…`, stable across downloads).
+- NR-12: 1014 items; 997 structural and 395 fixed chunks loaded. Unchanged by this session's
+  `chunk.py` refactor (byte-identical output).
+- CLT: 841 articles, 1838 provisions, whole CLT (scope decided: no title filter). 957
+  structural chunks (one per article; 68 long articles split by parágrafo repeating the
+  caput's first line) and 559 fixed chunks loaded with embeddings.
+- Vector search on the CLT: "limite de horas extras" -> art. 59 first; "vender parte das
+  férias" -> art. 143 first (structural). Details in ADR 0003.
+- Ledger: USD 0.0244 spent in total (each full CLT load, both strategies, costs USD 0.0073;
+  loaded twice this session).
 
-**Open in phase 3 (CLT):**
-1. Drop wordings marked **"Vigência encerrada"**: they appear unstruck, next to the wording in
-   force, in 78 articles (79 before the second download; see item 6), e.g. arts. 153, 155,
-   158, 200. Inspect the HTML of one of them
-   before choosing the rule.
-2. After item 1, check the provisions still duplicated (arts. 153, 429, 570, 832, 879, 896)
-   and art. 401 ("Art." in the middle of the text). The diagnostic is at the end of this file.
-3. CLT chunking in `chunk.py`: one chunk per article (caput + parágrafos); above 400 tokens,
-   split by parágrafo repeating the caput. The chunk `ref` is the article; `metadata.refs`
-   lists the provisions (`art. 59, § 2º`). Fixed baseline as for NR-12.
-4. Load: `python -m src.index.load CLT`.
-5. Scope: whole CLT (about 840 articles, cents) or only the titles on working hours, vacation,
-   occupational safety and collective bargaining. Recommendation: whole.
-6. The CLT hash changed between two downloads on 2026-12-02 (`4b1da21e…` -> `64b51760…`).
-   Diff the two to tell dynamic page content from a real amendment; if dynamic, hash the
-   extracted text instead of the raw HTML.
+**Known limitations of the CLT extraction (accepted):**
+- Tables are kept only when they continue a sentence (art. 580 rates); the annexed tables
+  after art. 922 (quadro de atividades e profissões) are not indexed.
+- The heading "Alimentação" sits before art. 457 in the source with no annotation; kept, not
+  verified against the Diário Oficial.
+- Fully repealed or vetoed articles are not indexed (ADR 0004): the system cannot answer
+  "art. X was repealed".
+
+**Next (phase 4, hybrid search):**
+1. Full-text search over `indexed_text` (Portuguese `tsvector` config; check whether the
+   schema already has the column/index, else a migration in `sql/migrations/`).
+2. RRF with k = 60 merging vector and full-text rankings; source filter as in vector search.
+3. Exact-reference shortcut: a question naming "art. 482" or "item 12.38" goes straight to
+   `metadata.refs`. Mind "art. 59-A" vs "art. 59" and "§ 1º-A".
+4. ADR for hybrid search (English + `pt-br/`).
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
 - The NR-12 in force was renumbered in 2019: item `12.38` from the original sketch does not
   exist. Take the evaluation's expected refs from the extracted text.
-- CLT: "Art. . 154" (double dot in the source), "TíTULO VI" (lower-case í with CSS uppercase),
-  division names in `<h5>`, `<sup>o</sup>` as ordinal, annexed tables after art. 922,
-  repealed text struck by CSS `line-through` as well as `<strike>`.
+- CLT source quirks handled in `extract_clt.py`: "Art. . 154" and "Art 571." (no dot),
+  "Art. 401A." (no hyphen), "TíTULO VI" and "CAPITULO VII" (accents), "SECÇÃO", division
+  names in `<h5>` or over two blocks, `<sup>o</sup>`, struck text by `<strike>` and CSS,
+  "Vigência encerrada" stamps (marker; heading before it dropped), annotations missing "(" or
+  ")", "( VETADO )", a stray `</font>` closing a `<p>` early (art. 29, § 5º: text outside
+  blocks is joined to the previous block only if it ended mid-sentence).
+- "§ 1º - A empresa" is a parágrafo whose text starts with "A"; "§ 1º-A" is a lettered
+  parágrafo. The letter is a suffix only with a hyphen attached, a dot after it, or when the
+  base parágrafo already exists in the article.
 - In Windows Git Bash, heredocs with non-ASCII characters corrupt text. Edit files with the
-  editor tool, not heredoc scripts.
+  editor tool, not heredoc scripts. Python run from Git Bash needs `C:/...` paths, not `/c/...`.
 - The VS Code MSSQL extension flags `sql/*.sql` as T-SQL errors; the files are PostgreSQL.
+- `data/interim/` still holds `chunks-nr-12-estrutural.jsonl` and `chunks-nr-12-fixo.jsonl`
+  from before the English rename; they are obsolete and can be deleted.
 
 **CLT diagnostic (run after every change to `extract_clt.py`):**
 
 ```python
-import json, collections
+import json, collections, re
 A = [json.loads(l) for l in open("data/interim/clt.jsonl", encoding="utf-8")]
 duplicated = [(a["ref"], r) for a in A
               for r, n in collections.Counter(p["ref"] for p in a["provisions"]).items() if n > 1]
 art_inside = [a["ref"] for a in A
               if any(l.startswith("Art. ") for p in a["provisions"] for l in p["text"].split("\n")[1:])]
 ended = [a["ref"] for a in A if any("Vigência encerrada" in p["text"] for p in a["provisions"])]
-print(len(A), duplicated, art_inside, len(ended))
+# lines that do not end a sentence: expect only incisos ending in "; e" / "; ou" and about 7
+# provisions whose source lacks the final dot
+open_lines = [(p["ref"], l[-60:]) for a in A for p in a["provisions"] for l in p["text"].split("\n")
+              if not re.search(r"([.;:!?)\"”]|; e|; ou)$", l)]
+print(len(A), duplicated, art_inside, len(ended), len(open_lines))
 ```
 
-Expected at the end of phase 3: empty lists and `ended == 0`.
+Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and continue phase 3 (CLT) with the open
-items. Explain the decisions as you go, in Portuguese; I want to learn chunking and search
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and start phase 4 (hybrid search).
+Explain the decisions as you go, in Portuguese; I want to learn chunking and search
 hands-on.
 ```

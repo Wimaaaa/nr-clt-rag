@@ -1,6 +1,6 @@
 # ADR 0004: Official sources; index only the text in force
 
-- **Status:** accepted (CLT implementation partial, see `docs/plan.md`)
+- **Status:** accepted
 - **Date:** 2026-12-02
 
 ## Context
@@ -27,6 +27,17 @@
 - In the CLT, drop struck wordings (`<strike>`, `<s>`, `<del>` and CSS `line-through`) and
   wordings whose validity has ended. Annotations such as "(Redação dada pela Lei nº 13.467,
   de 2017)" leave the text and go to the metadata.
+- "Vigência encerrada" is a red stamp, outside the strike, linking to the Congress
+  declaratory act of a lapsed provisional measure (MP 905/2019, MP 808/2017, MP 955/2020).
+  The lapsed wording itself is always struck (550 of 550 stamps stand alone once struck text
+  is removed), so the rule is: drop the stamp, and drop the unnumbered heading right before
+  it, which belongs to the lapsed article ("Trabalho aos domingos" from MP 905, "Gorjetas"
+  before the lapsed art. 457-A). Left alone, those headings slid onto the next article in
+  force.
+- The SHA-256 of an HTML source is computed without `<script>` elements: Planalto's load
+  balancer injects a random token in every response (two downloads seconds apart differed
+  only in `<script id="f5_cspm">`). Hashing the extracted text was rejected because the hash
+  would then change whenever the extractor changes.
 - Treat the Planalto and MTE texts as the practical reference; the official one is the
   Diário Oficial.
 

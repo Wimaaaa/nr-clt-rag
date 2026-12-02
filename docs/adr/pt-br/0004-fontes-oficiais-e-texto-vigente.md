@@ -1,6 +1,6 @@
 # ADR 0004: Fontes oficiais e indexação só do texto vigente
 
-- **Status:** aceita (implementação da CLT parcial, ver `docs/plan.md`)
+- **Status:** aceita
 - **Data:** 2026-12-02
 
 ## Contexto
@@ -24,6 +24,17 @@
 - Na CLT, descartar redações riscadas (`<strike>`, `<s>`, `<del>` e CSS `line-through`) e
   redações com vigência encerrada. Anotações como "(Redação dada pela Lei nº 13.467, de 2017)"
   saem do texto e vão para os metadados.
+- "Vigência encerrada" é um carimbo vermelho, fora do riscado, com link para o ato
+  declaratório do Congresso de uma medida provisória caducada (MP 905/2019, MP 808/2017,
+  MP 955/2020). A redação caducada em si está sempre riscada (550 de 550 carimbos ficam
+  sozinhos depois de remover o riscado), então a regra é: descartar o carimbo e a epígrafe
+  sem número logo antes dele, que pertence ao artigo caducado ("Trabalho aos domingos", da
+  MP 905; "Gorjetas", antes do art. 457-A caducado). Sem isso, essas epígrafes escorregavam
+  para o artigo vigente seguinte.
+- O SHA-256 de uma fonte HTML é calculado sem os elementos `<script>`: o balanceador de carga
+  do Planalto injeta um token aleatório em cada resposta (dois downloads com segundos de
+  diferença só diferiam em `<script id="f5_cspm">`). Calcular o hash do texto extraído foi
+  descartado porque o hash mudaria a cada mudança do extrator.
 - Usar o texto do Planalto e do MTE como referência prática; o oficial é o Diário Oficial.
 
 ## Alternativas consideradas

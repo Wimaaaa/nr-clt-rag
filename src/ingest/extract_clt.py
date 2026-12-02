@@ -132,8 +132,10 @@ def _html_blocks() -> list[str]:
     for segment in soup.body.get_text(" ").split(START):
         block, *orphans = segment.split(END)
         for i, piece in enumerate([block, *orphans]):
-            text = re.sub(r"\s+", " ", piece).strip()
+            # "&#150;" is decoded as the C1 control U+0096; browsers show the cp1252 en dash
+            text = re.sub(r"\s+", " ", piece.translate({0x96: "–", 0x97: "—"})).strip()
             text = re.sub(r"(\d)\s+º", r"\1º", text)
+            text = re.sub(r"(?<=\w)\s+([.,;:])(?=\s|$)", r"\1", text)  # "<a>art. 130</a> ." -> "art. 130."
             if not text:
                 continue
             if text == "ANEXO":  # the annexed tables come after art. 922
@@ -164,7 +166,9 @@ def extract() -> list[dict]:
         # "A<strike>rt. 28...</strike>", "019)" from a cut annotation, "§ 3º ." from
         # "§ 3º (Revogado).", or only "(Revogado pela ...)" was left of a struck provision.
         # A bare cross-reference ("art. 422", lower case) is the link left outside a strike.
-        if re.search(r"[^\W\d_]{3}", text) and not re.fullmatch(r"arts?\.\s*\d+[º\-A-Z]*\s*[.,;]?", text):
+        # The marker does not count: "VII –" (vetoed inciso) has three letters of its own.
+        body = re.sub(r"^(?:[IVXLC]+\s*[-–]|[a-z]\)|§\s*\d+º?)", "", text)
+        if re.search(r"[^\W\d_]{3}", body) and not re.fullmatch(r"arts?\.\s*\d+[º\-A-Z]*\s*[.,;]?", text):
             cleaned.append((text, annotations))
         elif lapsed and (not cleaned or cleaned[-1][0] != LAPSED):
             cleaned.append((LAPSED, []))
