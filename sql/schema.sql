@@ -40,3 +40,18 @@ create index if not exists chunks_emb_fixo_hnsw on chunks
 
 create index if not exists chunks_tsv_gin   on chunks using gin (tsv);
 create index if not exists chunks_norma_ref on chunks (estrategia, norma, ref);
+
+-- Ledger de uso de modelos: uma linha por chamada (ou lote) à API, com o custo calculado
+-- a partir dos tokens que a própria API devolve. Serve para auditoria e para o teto de gasto.
+create table if not exists uso_modelo (
+    id              bigint generated always as identity primary key,
+    criado_em       timestamptz not null default now(),
+    operacao        text not null,           -- 'embedding_carga', 'embedding_consulta', 'chat_agente', 'eval'
+    modelo          text not null,
+    tokens_entrada  int  not null,
+    tokens_saida    int  not null default 0,
+    custo_usd       numeric(12, 6) not null,
+    execucao        text,                    -- identificador da execução (ex.: carga-NR-12-estrutural)
+    detalhes        jsonb not null default '{}'::jsonb
+);
+create index if not exists uso_modelo_criado_em on uso_modelo (criado_em);
