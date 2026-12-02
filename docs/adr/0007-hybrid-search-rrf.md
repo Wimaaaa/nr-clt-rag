@@ -13,8 +13,10 @@ often type without accents.
 
 ## Decision
 
-- **Full-text** over `chunks.tsv` with a text search config `pt_unaccent`: `unaccent`, then
-  the Portuguese stemmer (migration 003). The question goes through `plainto_tsquery` with the
+- **Full-text** over `chunks.tsv` with a text search config `pt_unaccent`: stopwords first
+  (`pt_stop`), then `unaccent`, then the Portuguese stemmer (migrations 003 and 004). The
+  order matters: the stopword list is accented, so with `unaccent` first "não" became the
+  lexeme `nao` and matched 1119 of 2908 chunks. The question goes through `plainto_tsquery` with the
   same config and its lexemes are joined with **OR**; `ts_rank_cd` orders the matches.
 - **Fusion by Reciprocal Rank Fusion**, `score = Σ 1 / (60 + rank)`, over the top 20 of each
   list (vector and full-text), with the same strategy and source filters.
@@ -52,6 +54,8 @@ often type without accents.
 - An annex reference without a named NR searches every NR source (only NR-12 has annexes
   loaded today).
 - Pinned chunks show a score of 1.0; it is a marker, not comparable to RRF scores.
+- Negation is lost in full-text ("não" is a stopword): for "ao que não se aplica a NR-12?",
+  12.1.4 is 12th in full-text and 3rd after fusion (1st in vector).
 
 ## Evidence
 

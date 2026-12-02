@@ -29,8 +29,10 @@ inciso).
 
 **Verified:**
 - Supabase: Postgres 17.12, pgvector 0.8.2, unaccent; tables `sources`, `chunks`,
-  `model_usage`. Migrations 001, 002 and 003 applied (003: text search config `pt_unaccent`,
-  `tsv` and its GIN index recreated with it).
+  `model_usage`. Migrations 001 to 004 applied (003: text search config `pt_unaccent`; 004:
+  stopwords dropped before `unaccent`; `tsv` and its GIN index recreated each time).
+- `eval/questions.jsonl` started with 6 questions (format in `eval/README.md`); the user will
+  add their own.
 - Hybrid search (`src/retrieval/hybrid_search.py`, ADR 0007): full-text with OR between
   lexemes + vector, top 20 of each fused by RRF k = 60; references named in the question are
   pinned first (`ref_lookup.py`, equality against `metadata.refs`, NR headings fall back to
@@ -61,9 +63,10 @@ inciso).
   then noise; phase 7's `get_item` covers it.
 - `ts_rank_cd` has no length normalization; the evaluation can test normalization 1 or 32.
 - Refs below parágrafo level (inciso, alínea: "art. 482, alínea f") fall back to the article.
+- Negation is lost in full-text ("não" is a stopword); vector search still carries it.
 
 **Next (phase 5, evaluation):**
-1. `eval/questions.jsonl`, 20 to 30 questions over CLT and NR-12, each with expected refs
+1. Complete `eval/questions.jsonl` to 20 to 30 questions over CLT and NR-12, each with expected refs
    taken from the extracted text (not from memory). Mix paraphrase questions (vocabulary
    differs from the law), vocabulary questions, and a few naming a provision; some typed
    without accents.

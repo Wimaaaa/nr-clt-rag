@@ -2,12 +2,17 @@
 create extension if not exists vector;
 create extension if not exists unaccent with schema public;
 
--- Full-text config: Portuguese stemming after accent removal, so "ferias" matches "férias".
+-- Full-text config: stopwords dropped first (the list is accented: "não", "já"), then accent
+-- removal, then Portuguese stemming, so "ferias" matches "férias".
 do $$ begin
+    if not exists (select 1 from pg_ts_dict where dictname = 'pt_stop') then
+        create text search dictionary pt_stop
+            (template = simple, stopwords = portuguese, accept = false);
+    end if;
     if not exists (select 1 from pg_ts_config where cfgname = 'pt_unaccent') then
         create text search configuration pt_unaccent (copy = portuguese);
         alter text search configuration pt_unaccent
-            alter mapping for hword, hword_part, word with public.unaccent, portuguese_stem;
+            alter mapping for hword, hword_part, word with pt_stop, public.unaccent, portuguese_stem;
     end if;
 end $$;
 

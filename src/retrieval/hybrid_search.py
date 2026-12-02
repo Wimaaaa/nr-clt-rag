@@ -57,11 +57,15 @@ def main() -> None:
     p.add_argument("--mode", default="hybrid", choices=MODES)
     p.add_argument("--no-refs", action="store_true", help="disable the exact-reference shortcut")
     p.add_argument("--explain", action="store_true", help="show each list's rank per result")
+    p.add_argument("--full", action="store_true", help="print each chunk's whole text")
     a = p.parse_args()
     with connect() as conn:
         for r in search(conn, a.question, a.strategy, a.sources, a.k, a.mode, not a.no_refs):
             ranks = "  " + " ".join(f"{n}={v}" for n, v in r.ranks.items()) if a.explain else ""
-            print(r.line() + ranks)
+            if a.full:
+                print(f"{r.score:.3f}  {r.label()}{ranks}\n{r.content}\n")
+            else:
+                print(r.line() + ranks)
 
 
 if __name__ == "__main__":

@@ -13,8 +13,10 @@ digitam sem acento.
 
 ## Decisão
 
-- **Full-text** sobre `chunks.tsv` com uma configuração de busca `pt_unaccent`: `unaccent` e
-  depois o stemmer português (migração 003). A pergunta passa por `plainto_tsquery` com a
+- **Full-text** sobre `chunks.tsv` com uma configuração de busca `pt_unaccent`: primeiro as
+  stopwords (`pt_stop`), depois `unaccent`, depois o stemmer português (migrações 003 e 004).
+  A ordem importa: a lista de stopwords tem acentos, então com `unaccent` primeiro "não"
+  virava o lexema `nao` e casava com 1119 de 2908 chunks. A pergunta passa por `plainto_tsquery` com a
   mesma configuração e seus lexemas são unidos com **OR**; `ts_rank_cd` ordena os resultados.
 - **Fusão por Reciprocal Rank Fusion**, `score = Σ 1 / (60 + posição)`, sobre os 20 primeiros
   de cada lista (vetorial e full-text), com os mesmos filtros de estratégia e norma.
@@ -52,6 +54,8 @@ digitam sem acento.
   ferramenta `get_item` do agente (fase 7) cobre esse caso.
 - Referência a anexo sem NR citada busca em todas as NRs (hoje só a NR-12 tem anexos carregados).
 - Chunks fixados mostram score 1,0; é um marcador, não comparável aos scores do RRF.
+- A negação se perde no full-text ("não" é stopword): em "ao que não se aplica a NR-12?", o
+  12.1.4 fica em 12º no full-text e em 3º após a fusão (1º no vetorial).
 
 ## Evidências
 

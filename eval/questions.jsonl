@@ -1,0 +1,6 @@
+{"id": "nr12-applicability", "question": "ao que nao se aplica a NR-12?", "expected": ["12.1.4"], "source": "NR-12", "kind": "vocabulary", "note": "negation: 'não' is a stopword, so full-text cannot tell 'não se aplica' from 'aplicam-se'"}
+{"id": "nr12-emergency-stop", "question": "botão de parada de emergência precisa ser vermelho?", "expected": ["12.6.3"], "source": "NR-12", "kind": "vocabulary", "note": ""}
+{"id": "clt-sell-vacation", "question": "posso vender parte das ferias", "expected": ["art. 143"], "source": "CLT", "kind": "paraphrase", "note": "the law says 'converter ... em abono pecuniário', not 'vender'; typed without accents"}
+{"id": "clt-overtime-limit", "question": "qual o limite de horas extras por dia", "expected": ["art. 59"], "source": "CLT", "kind": "vocabulary", "note": ""}
+{"id": "clt-drunkenness", "question": "embriaguez habitual é justa causa?", "expected": ["art. 482"], "source": "CLT", "kind": "vocabulary", "note": ""}
+{"id": "nr12-section-12-6", "question": "o que diz o item 12.6", "expected": ["12.6.1"], "source": "NR-12", "kind": "reference", "note": "12.6 is a heading with no chunk; the shortcut falls back to its children"}
