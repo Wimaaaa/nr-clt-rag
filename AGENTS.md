@@ -24,6 +24,9 @@ python -m src.ingest.extract_clt         # HTML -> data/interim/clt.jsonl
 python -m src.ingest.chunk NR-12         # items -> structural and fixed chunks
 python -m src.index.load NR-12           # embeddings + load (goes through the ledger)
 python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources NR-12]
+python -m src.retrieval.hybrid_search "question" [--mode hybrid|vector|fulltext] [--no-refs] [--explain]
+python -m src.retrieval.ref_lookup "question"   # exact-reference shortcut alone
+python -m tests.test_ref_lookup          # reference parsing cases (no database)
 python -m scripts.usage                  # spend by operation and model
 ```
 

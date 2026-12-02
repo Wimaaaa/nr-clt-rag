@@ -17,6 +17,6 @@ Para mudar uma decisão, escreva uma ADR nova e marque a antiga como "substituí
 | [0004](0004-fontes-oficiais-e-texto-vigente.md) | Fontes oficiais e indexação só do texto vigente | aceita |
 | [0005](0005-indice-vetorial.md) | HNSW parcial por estratégia, com varredura iterativa | aceita |
 | [0006](0006-ledger-de-uso-e-teto-de-gasto.md) | Ledger de uso de modelos e teto de gasto | aceita |
+| [0007](0007-busca-hibrida-rrf.md) | Busca híbrida (RRF k = 60), full-text sem acentos, atalho por referência exata | aceita |
 
-Previstas: busca híbrida com RRF e atalho por referência; agente com citações; método de
-avaliação.
+Previstas: agente com citações; método de avaliação.

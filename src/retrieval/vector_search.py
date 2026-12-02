@@ -3,7 +3,7 @@
 Usage: python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources NR-12] [-k 5]
 """
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import psycopg
@@ -22,6 +22,16 @@ class Result:
     hierarchy: str
     content: str
     score: float
+    # Rank of this chunk in each list that found it (filled by hybrid search), e.g.
+    # {"vector": 3, "fulltext": 1} or {"ref": 1}.
+    ranks: dict[str, int] = field(default_factory=dict)
+
+    def label(self) -> str:
+        refs = self.ref or ", ".join(self.refs[:4]) + ("…" if len(self.refs) > 4 else "")
+        return f"[{self.source}, {refs}]"
+
+    def line(self) -> str:
+        return f"{self.score:.3f}  {self.label()}  {self.content[:110].replace(chr(10), ' ')}"
 
 
 def connect() -> psycopg.Connection:
@@ -64,8 +74,7 @@ def main() -> None:
     a = p.parse_args()
     with connect() as conn:
         for r in search_vector(conn, embed_question(a.question), a.strategy, a.sources, a.k):
-            refs = r.ref or ", ".join(r.refs[:4]) + ("…" if len(r.refs) > 4 else "")
-            print(f"{r.score:.3f}  [{r.source}, {refs}]  {r.content[:110].replace(chr(10), ' ')}")
+            print(r.line())
 
 
 if __name__ == "__main__":

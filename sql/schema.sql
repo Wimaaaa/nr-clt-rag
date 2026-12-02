@@ -1,5 +1,15 @@
 -- nr-clt-rag schema. Idempotent: safe to re-apply.
 create extension if not exists vector;
+create extension if not exists unaccent with schema public;
+
+-- Full-text config: Portuguese stemming after accent removal, so "ferias" matches "férias".
+do $$ begin
+    if not exists (select 1 from pg_ts_config where cfgname = 'pt_unaccent') then
+        create text search configuration pt_unaccent (copy = portuguese);
+        alter text search configuration pt_unaccent
+            alter mapping for hword, hword_part, word with public.unaccent, portuguese_stem;
+    end if;
+end $$;
 
 -- One row per downloaded document (an NR or the CLT), with version and hash of the original.
 create table if not exists sources (
@@ -25,7 +35,7 @@ create table if not exists chunks (
     content          text not null,           -- the regulation text, as it will be cited
     indexed_text     text not null,           -- hierarchy + content: what gets embedded and tsvector'd
     metadata         jsonb not null default '{}'::jsonb,
-    tsv              tsvector generated always as (to_tsvector('portuguese', indexed_text)) stored,
+    tsv              tsvector generated always as (to_tsvector('pt_unaccent', indexed_text)) stored,
     embedding        vector(1536),
     embedding_model  text,
     unique (strategy, source, position)
