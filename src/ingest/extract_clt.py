@@ -17,22 +17,47 @@ How the Planalto HTML is organized:
 """
 import json
 import re
+import unicodedata
 
 from bs4 import BeautifulSoup
 
 from src.config import DATA_INTERIM, DATA_RAW
 
-# re.I: Planalto writes "TíTULO VI" (lower-case í) and leaves the upper case to CSS.
-RE_DIVISION = re.compile(r"^(TÍTULO|CAPÍTULO|SEÇÃO)\s+([IVXLC]+(?:-[A-Z])?)\b\.?\s*(.*)$", re.I)
+# re.I: Planalto writes "TíTULO VI" (lower-case í) and leaves the upper case to CSS. Accents
+# may be missing ("CAPITULO VII") and the old spelling "SECÇÃO" still shows up.
+RE_DIVISION = re.compile(
+    r"^(T[ÍI]TULO|CAP[ÍI]TULO|SE[CÇ]?[ÇC][ÃA]O)\s+([IVXLC]+(?:-[A-Z])?)\b\.?\s*(.*)$", re.I)
+DIVISION_LEVEL = {"TITULO": "TÍTULO", "CAPITULO": "CAPÍTULO", "SECAO": "SEÇÃO", "SECCAO": "SEÇÃO"}
+
+
+def unidecode_upper(text: str) -> str:
+    """Upper case without accents: "Secção" -> "SECCAO"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.upper())
+                   if not unicodedata.combining(c))
 BLOCK_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6"]
 # [\s.]*: the source has typos such as "Art. . 154" (arts. 154, 177, 180, 183, 188, 197, 402)
-RE_ARTICLE = re.compile(r"^Art\.[\s.]*(\d+)(?:\s*[oº°](?=[\s.\-–]))?(-[A-Z])?\s*[.\-–]*\s*(.*)$", re.S)
-RE_PARAGRAPH = re.compile(r"^§\s*(\d+)(?:\s*[oº°](?=[\s.\-–]))?\s*[.\-–]*\s*(.*)$", re.S)
+# and "Art 571." without the dot. The letter suffix may come without the hyphen ("Art. 401A.").
+RE_ARTICLE = re.compile(
+    r"^Art\.?[\s.]*(\d+)(?:\s*[oº°](?=[\s.\-–A-Z]))?(?:-?([A-Z])(?=[\s.\-–]))?\s*[.\-–]*\s*(.*)$", re.S)
+# The suffix of "§ 1º-A" is decided in _paragraph_suffix: "§ 1º A penalidade" has none.
+RE_PARAGRAPH = re.compile(r"^§\s*(\d+)(?:\s*[oº°](?=[\s.\-–A-Z]))?(.*)$", re.S)
 RE_SOLE_PARAGRAPH = re.compile(r"^Parágrafo\s+único\s*[.\-–:]*\s*(.*)$", re.S | re.I)
+# The closing ")" may be missing in the source ("(Redação dada pelo Decreto-lei nº 1.535, de
+# 13.4.1977" dozens of times); an annotation is always the tail of its block, so "$" closes it.
 RE_ANNOTATION = re.compile(
-    r"\s*\((?:Redação dada|Incluíd[oa]|Acrescentad[oa]|Renumerad[oa]|Revogad[oa]|Vide|"
-    r"Vigência|Produção de efeito|Regulamento|Expressão|Execução suspensa|Declarad)[^()]*"
-    r"(?:\([^()]*\)[^()]*)*\)", re.I)
+    r"\s*\(\s*(?:Redação dada|Incluíd[oa]|Acrescentad[oa]|Renumerad[oa]|Revogad[oa]|Vide|"
+    r"Vigência|Produção de efeito|Regulamento|Expressão|Execução suspensa|Declarad|Suprimid[oa]|"
+    r"Fica sem efeito|VETAD[OA])[^()]*(?:\([^()]*\)[^()]*)*(?:\)|$)", re.I)
+# Annotations without the opening "(": "Redação restabelecida" never has one, and
+# "(Redação dada ..., com vigência suspensa pelo ...)" loses it when only its first link is struck.
+RE_LOOSE_ANNOTATION = re.compile(
+    r"[\s,]*\(?((?:com vigência suspensa|Redação restabelecida)\b[^()]*)\)?", re.I)
+# Inciso ("IV -") or alínea ("b)") opening a block.
+RE_ITEM = re.compile(r"^(?:[IVXLC]+\s*[-–]|[a-z]\))")
+# Block markers inserted in the tree; text between an end and the next start is orphan text.
+START, END = "\x1e", "\x1f"
+# Stands for a "Vigência encerrada" stamp: a lapsed provisional measure was here.
+LAPSED = "\x02"
 
 
 def _ordinal(n: str) -> str:
@@ -43,7 +68,39 @@ def _ordinal(n: str) -> str:
 def _clean(text: str) -> tuple[str, list[str]]:
     annotations = [a.strip(" ()") for a in RE_ANNOTATION.findall(text)]
     text = RE_ANNOTATION.sub("", text)
+    annotations += [a.strip(" ,.()") for a in RE_LOOSE_ANNOTATION.findall(text)]
+    text = RE_LOOSE_ANNOTATION.sub("", text)
+    text = re.sub(r"\(\s*\)", "", text)
     return re.sub(r"\s+", " ", text).strip(), annotations
+
+
+def _paragraph_suffix(rest: str, base_seen: bool) -> tuple[str, str]:
+    """Split "-A. O limite..." into ("-A", "O limite..."); "A penalidade..." has no suffix.
+
+    The letter is a suffix when attached by a hyphen ("§ 1º-A"), followed by a dot
+    ("§ 1º A. O limite"), or when the paragraph without the letter already exists in the
+    article ("§ 3º B Caso haja", after § 3º). Otherwise "A" is the article of the sentence.
+    """
+    m = (re.match(r"^-([A-Z])(?=[\s.\-–:])\s*[.\-–:]*\s*(.*)$", rest, re.S)
+         or re.match(r"^\s*[-–]?\s*([A-Z])\.\s*(.*)$", rest, re.S))
+    if not m and base_seen:
+        m = re.match(r"^\s*[-–]?\s*([A-Z])\s+(?=[A-ZÀ-Ú])(.*)$", rest, re.S)
+    if m:
+        return f"-{m.group(1)}", m.group(2)
+    return "", re.sub(r"^[\s.\-–]*", "", rest)
+
+
+def _is_heading(text: str, next_text: str) -> bool:
+    """Unnumbered heading ("Trabalho aos domingos") right before an article."""
+    return ((RE_ARTICLE.match(next_text) is not None or next_text == LAPSED)
+            and len(text) < 120 and text[0].isupper()
+            and not _ends_sentence(text) and not RE_ITEM.match(text)
+            and not (RE_ARTICLE.match(text) or RE_PARAGRAPH.match(text)
+                     or RE_SOLE_PARAGRAPH.match(text) or RE_DIVISION.match(text)))
+
+
+def _ends_sentence(text: str) -> bool:
+    return re.search(r"[.;:]$", RE_ANNOTATION.sub("", text).strip()) is not None
 
 
 def _html_blocks() -> list[str]:
@@ -54,19 +111,38 @@ def _html_blocks() -> list[str]:
         struck.decompose()
     for struck in soup.find_all(style=lambda s: s and "line-through" in s.replace(" ", "")):
         struck.decompose()
+    # Red stamps outside the strike. "Vigência encerrada" marks a lapsed provisional measure
+    # whose wording is already struck: it becomes a marker, so that an unstruck heading of a
+    # lapsed article is not attached to the next article. The others annotate the text in force.
+    for a in soup.find_all("a"):
+        label = re.sub(r"\s+", " ", a.get_text(" ")).strip(" ()").lower()
+        if label == "vigência encerrada":
+            a.replace_with(LAPSED)
+        elif label in ("produção de efeitos", "produção de efeito", "vigência"):
+            a.replace_with(f" ({label.capitalize()}) ")
     for sup in soup.find_all("sup"):  # "§ 2<sup>o</sup>" -> "§ 2º"
         if sup.get_text().strip() in ("o", "º", "°"):
             sup.replace_with("º")
-    texts = []
+    # Mark block boundaries instead of reading each block's text: a stray </font> makes lxml
+    # close the <p> early, and the end of the sentence is left outside any block (art. 29, § 5º).
     for el in soup.find_all(BLOCK_TAGS):
-        if el.find(BLOCK_TAGS):  # element with blocks inside: the text comes from the children
-            continue
-        text = re.sub(r"\s+", " ", el.get_text(" ")).strip()
-        text = re.sub(r"(\d)\s+º", r"\1º", text)
-        if text == "ANEXO":  # the annexed tables come after art. 922
-            break
-        if text:
-            texts.append(text)
+        el.insert_before(START)
+        el.insert_after(END)
+    texts: list[str] = []
+    for segment in soup.body.get_text(" ").split(START):
+        block, *orphans = segment.split(END)
+        for i, piece in enumerate([block, *orphans]):
+            text = re.sub(r"\s+", " ", piece).strip()
+            text = re.sub(r"(\d)\s+º", r"\1º", text)
+            if not text:
+                continue
+            if text == "ANEXO":  # the annexed tables come after art. 922
+                return texts
+            # orphan text continues the previous block only if that one stopped mid-sentence
+            if i > 0 and texts and not _ends_sentence(texts[-1]):
+                texts[-1] += " " + text
+            else:
+                texts.append(text)
     return texts
 
 
@@ -76,24 +152,52 @@ def extract() -> list[dict]:
     hierarchy = {"TÍTULO": "", "CAPÍTULO": "", "SEÇÃO": ""}
     articles: list[dict] = []
     pending_name = None  # division whose name comes in the next block
+    pending_heading = ""  # unnumbered heading for the next article
     last_key = (0, "")
 
+    cleaned: list[tuple[str, list[str]]] = []
     for raw in blocks[start:]:
         text, annotations = _clean(raw)
-        if not text:
-            continue  # only "(Revogado pela ...)" was left of a struck provision
+        lapsed = LAPSED in text
+        text = re.sub(r"\s+", " ", text.replace(LAPSED, "")).strip()
+        # Without a word of 3+ letters the block is a leftover of struck text: "A" from
+        # "A<strike>rt. 28...</strike>", "019)" from a cut annotation, "§ 3º ." from
+        # "§ 3º (Revogado).", or only "(Revogado pela ...)" was left of a struck provision.
+        # A bare cross-reference ("art. 422", lower case) is the link left outside a strike.
+        if re.search(r"[^\W\d_]{3}", text) and not re.fullmatch(r"arts?\.\s*\d+[º\-A-Z]*\s*[.,;]?", text):
+            cleaned.append((text, annotations))
+        elif lapsed and (not cleaned or cleaned[-1][0] != LAPSED):
+            cleaned.append((LAPSED, []))
+
+    named = None  # division whose name was just read; a name may span two blocks
+
+    for i, (text, annotations) in enumerate(cleaned):
+        next_text = cleaned[i + 1][0] if i + 1 < len(cleaned) else ""
+        if text == LAPSED:
+            continue
 
         if pending_name:
             # the division name comes in the next block (sometimes lower case + CSS uppercase)
             if not (RE_ARTICLE.match(text) or RE_DIVISION.match(text)) and len(text) < 160:
                 hierarchy[pending_name] += f" - {text.capitalize()}"
-                pending_name = None
+                named, pending_name = pending_name, None
                 continue
             pending_name = None
 
+        if named and _is_heading(text, next_text) and (
+                text.isupper() or re.search(r"\b(da|de|do|das|dos|e|para)$", hierarchy[named], re.I)):
+            # Second line of the division name: "Do Incidente de Desconsideração da" +
+            # "Personalidade Jurídica". A heading in sentence case after a complete name is
+            # the article's own heading ("Seção IV - Das anotações" + "Anotações na Carteira...").
+            hierarchy[named] += f" {text.lower()}"
+            named = None
+            continue
+        named = None
+
         m = RE_DIVISION.match(text)
         if m:
-            level = m.group(1).upper()  # "TíTULO" -> "TÍTULO", "Seção" -> "SEÇÃO"
+            # "TíTULO" -> "TÍTULO", "CAPITULO" -> "CAPÍTULO", "SECÇÃO" -> "SEÇÃO"
+            level = DIVISION_LEVEL[re.sub(r"[^A-Z]", "", unidecode_upper(m.group(1)))]
             hierarchy[level] = f"{level.capitalize()} {m.group(2)}"
             if m.group(3):
                 hierarchy[level] += f" - {m.group(3).capitalize()}"
@@ -105,9 +209,15 @@ def extract() -> list[dict]:
                 hierarchy[lower] = ""
             continue
 
+        if _is_heading(text, next_text):
+            # the heading of a lapsed article goes with it ("Gorjetas" before art. 457-A)
+            pending_heading = text if next_text != LAPSED else ""
+            continue
+
         m = RE_ARTICLE.match(text)
         if m:
-            number, suffix, body = m.group(1), m.group(2) or "", m.group(3)
+            number, body = m.group(1), m.group(3)
+            suffix = f"-{m.group(2)}" if m.group(2) else ""
             key = (int(number), suffix)
             # a number that does not move forward is a citation in the text, not a new article
             if key > last_key:
@@ -116,10 +226,11 @@ def extract() -> list[dict]:
                 articles.append({
                     "standard": "CLT", "ref": ref, "number": f"{number}{suffix}",
                     "title": hierarchy["TÍTULO"], "chapter": hierarchy["CAPÍTULO"],
-                    "section": hierarchy["SEÇÃO"],
+                    "section": hierarchy["SEÇÃO"], "heading": pending_heading,
                     "provisions": [{"ref": ref, "text": f"Art. {_ordinal(number)}{suffix}. {body}"}],
                     "annotations": annotations,
                 })
+                pending_heading = ""
                 continue
 
         if not articles:
@@ -129,8 +240,11 @@ def extract() -> list[dict]:
 
         m = RE_PARAGRAPH.match(text)
         if m:
-            ref = f"{article['ref']}, § {_ordinal(m.group(1))}"
-            article["provisions"].append({"ref": ref, "text": f"§ {_ordinal(m.group(1))} {m.group(2)}"})
+            number = _ordinal(m.group(1))
+            base_seen = any(p["ref"] == f"{article['ref']}, § {number}" for p in article["provisions"])
+            suffix, body = _paragraph_suffix(m.group(2), base_seen)
+            ref = f"{article['ref']}, § {number}{suffix}"
+            article["provisions"].append({"ref": ref, "text": f"§ {number}{suffix} {body}"})
             continue
         m = RE_SOLE_PARAGRAPH.match(text)
         if m:
@@ -140,13 +254,27 @@ def extract() -> list[dict]:
         # inciso, alínea or continuation: belongs to the last provision
         article["provisions"][-1]["text"] += "\n" + text
 
+    for article in articles:
+        # the same provision twice, word for word (art. 153, parágrafo único): keep one
+        seen: set[tuple[str, str]] = set()
+        unique = []
+        for j, p in enumerate(article["provisions"]):
+            # "Parágrafo único. (Revogado)" leaves only its label; the caput stays for _repealed
+            label = re.match(r"^(Parágrafo único\.|§ [\dº\-A-Z]+)", p["text"])
+            if j > 0 and label and not re.search(r"[^\W\d_]{3}", p["text"][label.end():]):
+                continue
+            if (p["ref"], p["text"]) not in seen:
+                seen.add((p["ref"], p["text"]))
+                unique.append(p)
+        article["provisions"] = unique
     return [a for a in articles if not _repealed(a)]
 
 
 def _repealed(article: dict) -> bool:
     """Article whose caput is empty once annotations are removed (e.g. 'Art. 56 - (Revogado)')."""
     caput = article["provisions"][0]["text"]
-    return len(article["provisions"]) == 1 and re.fullmatch(r"Art\. [\dº\-A-Z]+\.\s*", caput) is not None
+    return (len(article["provisions"]) == 1
+            and re.fullmatch(r"Art\. [\dº\-A-Z]+\.[\s.;,]*", caput) is not None)
 
 
 def main() -> None:

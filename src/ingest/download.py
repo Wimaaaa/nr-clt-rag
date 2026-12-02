@@ -5,6 +5,7 @@ Versions checked on the MTE pages on 2026-12-02 (see ADR 0004).
 """
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 
 import httpx
@@ -55,6 +56,18 @@ SOURCES = [
 ]
 
 
+def content_hash(content: bytes, file: str) -> str:
+    """SHA-256 of the content that matters: for HTML, without <script> elements.
+
+    Planalto's load balancer (F5) injects a <script id="f5_cspm"> with a random token into
+    every response, so the raw bytes change between two downloads seconds apart. Hashing the
+    extracted text instead would change the hash whenever the extractor changes.
+    """
+    if file.endswith((".htm", ".html")):
+        content = re.sub(rb"<script\b.*?</script>", b"", content, flags=re.S | re.I)
+    return hashlib.sha256(content).hexdigest()
+
+
 def main() -> None:
     DATA_RAW.mkdir(parents=True, exist_ok=True)
     manifest = []
@@ -66,7 +79,7 @@ def main() -> None:
             (DATA_RAW / source["file"]).write_bytes(resp.content)
             entry = {
                 **source,
-                "sha256": hashlib.sha256(resp.content).hexdigest(),
+                "sha256": content_hash(resp.content, source["file"]),
                 "bytes": len(resp.content),
                 "content_type": resp.headers.get("content-type"),
                 "downloaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
