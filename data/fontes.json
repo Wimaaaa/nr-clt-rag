@@ -1,0 +1,50 @@
+[
+  {
+    "id": "NR-10",
+    "titulo": "NR-10 - Segurança em instalações e serviços em eletricidade",
+    "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/arquivos/normas-regulamentadoras/nr-10-atualizada-2019-1.pdf",
+    "arquivo": "nr-10.pdf",
+    "versao": "Portaria SEPRT nº 915/2019",
+    "vigente_ate": "2027-05-31",
+    "sha256": "d0fdf095c415101ca4a577509fbd6cb34f548adbaa926c530f12e06d703f68ec",
+    "bytes": 343292,
+    "content_type": "application/pdf",
+    "baixado_em": "2026-12-02T20:53:51+00:00"
+  },
+  {
+    "id": "NR-11",
+    "titulo": "NR-11 - Transporte, movimentação, armazenagem e manuseio de materiais",
+    "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-11-atualizada-2016.pdf",
+    "arquivo": "nr-11.pdf",
+    "versao": "Portaria MTPS nº 505/2016",
+    "vigente_ate": null,
+    "sha256": "4b7db754cc073a3a5645efb4c1d8cf7831915166c85d675e5bde702f0a3502c4",
+    "bytes": 316991,
+    "content_type": "application/pdf",
+    "baixado_em": "2026-12-02T20:53:52+00:00"
+  },
+  {
+    "id": "NR-12",
+    "titulo": "NR-12 - Segurança no trabalho em máquinas e equipamentos",
+    "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-12-atualizada-2025.pdf",
+    "arquivo": "nr-12.pdf",
+    "versao": "Portaria MTE nº 344/2024",
+    "vigente_ate": null,
+    "sha256": "425b315a2d2bd579e3deb6739375311264de3e10947c0a3fa3739e2b9845d1fe",
+    "bytes": 3266392,
+    "content_type": "application/pdf",
+    "baixado_em": "2026-12-02T20:53:53+00:00"
+  },
+  {
+    "id": "CLT",
+    "titulo": "Consolidação das Leis do Trabalho (Decreto-Lei nº 5.452/1943)",
+    "url": "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm",
+    "arquivo": "clt.htm",
+    "versao": "texto compilado do Planalto",
+    "vigente_ate": null,
+    "sha256": "4b1da21e93dd57d8012866e7a2b16020fbb9a30fa16d010f0e9fb50bd61e25f9",
+    "bytes": 3531637,
+    "content_type": "text/html",
+    "baixado_em": "2026-12-02T20:53:55+00:00"
+  }
+]
