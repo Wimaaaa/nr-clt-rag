@@ -1,15 +1,16 @@
-"""Gera chunks a partir dos itens extraídos, em duas estratégias comparáveis.
+"""Build chunks from the extracted items, in two comparable strategies (ADR 0003).
 
-Uso: python -m src.ingest.chunk NR-12 [CLT ...]
-Saída: data/interim/chunks-<norma>-<estrategia>.jsonl
+Usage: python -m src.ingest.chunk NR-12 [...]
+Output: data/interim/chunks-<source>-<strategy>.jsonl
 
-- estrutural: um chunk por item da norma. Itens curtos (< MIN_TOKENS) se juntam ao
-  item pai, ou ao chunk anterior da mesma seção; itens longos (> MAX_TOKENS) se dividem
-  por alínea/definição, repetindo o caput em cada parte. O texto que vira embedding leva
-  o caminho hierárquico (norma > anexo > seção), que é o que diz ao vetor do que o item trata.
-- fixo (baseline): janelas de TAMANHO caracteres com SOBREPOSICAO, sobre o mesmo texto
-  limpo, sem contexto adicional. Cada chunk registra em `refs` os itens que toca, para que
-  a avaliação use o mesmo gabarito nas duas estratégias.
+- structural: one chunk per regulation item. Short items (< MIN_TOKENS) merge into their
+  parent item, or into the previous chunk of the same section; long items (> MAX_TOKENS)
+  split by alínea/definition, repeating the caput in every part. The embedded text carries
+  the hierarchical path (standard > annex > section), which tells the vector what the item
+  is about.
+- fixed (baseline): windows of SIZE characters with OVERLAP, over the same clean text, with
+  no added context. Each chunk lists in `refs` the items it touches, so the evaluation uses
+  the same answer key for both strategies.
 """
 import json
 import re
@@ -18,191 +19,187 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from src.config import DATA_INTERIM, ROOT
-from src.index.embeddings import contar_tokens
+from src.config import DATA_INTERIM
+from src.index.embeddings import count_tokens
+from src.ingest.download import get_source
 
 MIN_TOKENS = 30
 MAX_TOKENS = 400
-ALVO_PARTE = 300
-TAMANHO, SOBREPOSICAO = 1000, 120
+PART_TARGET = 300
+SIZE, OVERLAP = 1000, 120
+BODY = "body"
 
 
 @dataclass
 class Chunk:
-    estrategia: str
-    norma: str
+    strategy: str
+    source: str
     ref: str | None
-    ordem: int
-    hierarquia: str
-    titulo_secao: str | None
-    conteudo: str
-    texto_indexado: str
+    position: int
+    hierarchy: str
+    section_title: str | None
+    content: str
+    indexed_text: str
     metadata: dict = field(default_factory=dict)
 
 
-def _fonte(norma: str) -> dict:
-    fontes = json.loads((ROOT / "data" / "fontes.json").read_text(encoding="utf-8"))
-    return next(f for f in fontes if f["id"] == norma)
+def _items(source: str) -> list[dict]:
+    path = DATA_INTERIM / f"{source.lower()}.jsonl"
+    return [json.loads(line) for line in path.open(encoding="utf-8")]
 
 
-def _itens(norma: str) -> list[dict]:
-    caminho = DATA_INTERIM / f"{norma.lower()}.jsonl"
-    return [json.loads(linha) for linha in caminho.open(encoding="utf-8")]
+def _content(item: dict) -> str:
+    """Citable text of the item, with its number in front (glossary text starts with the term)."""
+    if item["text"].startswith(item["number"]):
+        return item["text"]
+    return f"{item['number']} {item['text']}"
 
 
-def _conteudo(item: dict) -> str:
-    """Texto citável do item, com o número na frente (o glossário já começa pelo termo)."""
-    if item["texto"].startswith(item["numero"]):
-        return item["texto"]
-    return f"{item['numero']} {item['texto']}"
+def _context(item: dict, source: dict) -> list[str]:
+    path = [source["title"]]
+    if item["block"] != BODY:
+        path.append(f"{item['block']} - {item['block_title'].capitalize()}")
+        if item["section_title"] and item["section_title"].lower() != item["block_title"].lower():
+            path.append(item["section_title"])
+    elif item["section_title"]:
+        path.append(item["section_title"])
+    return path
 
 
-def _contexto(item: dict, fonte: dict) -> list[str]:
-    caminho = [fonte["titulo"]]
-    if item["bloco"] != "corpo":
-        anexo = f"{item['bloco']} - {item['bloco_titulo'].capitalize()}"
-        caminho.append(anexo)
-        if item["titulo_secao"] and item["titulo_secao"].lower() != item["bloco_titulo"].lower():
-            caminho.append(item["titulo_secao"])
-    elif item["titulo_secao"]:
-        caminho.append(item["titulo_secao"])
-    return caminho
-
-
-def _pai(item: dict) -> str | None:
-    if "." not in item["numero"]:
+def _parent(item: dict) -> str | None:
+    if "." not in item["number"]:
         return None
-    numero_pai = item["numero"].rsplit(".", 1)[0]
-    return numero_pai if item["bloco"] == "corpo" else f"{item['bloco']}:{numero_pai}"
+    parent_number = item["number"].rsplit(".", 1)[0]
+    return parent_number if item["block"] == BODY else f"{item['block']}:{parent_number}"
 
 
-def _dividir(conteudo: str) -> list[str]:
-    """Divide um item longo em partes de até ~ALVO_PARTE tokens, repetindo o caput."""
-    linhas = conteudo.split("\n")
-    caput, resto = linhas[0], linhas[1:]
-    if not resto:  # um parágrafo só: divide por frase
-        resto = re.split(r"(?<=[.;])\s+", caput)
+def _split(content: str) -> list[str]:
+    """Split a long item into parts of up to ~PART_TARGET tokens, repeating the caput."""
+    lines = content.split("\n")
+    caput, rest = lines[0], lines[1:]
+    if not rest:  # a single paragraph: split by sentence
+        rest = re.split(r"(?<=[.;])\s+", caput)
         caput = ""
-    partes, atual, tam = [], [], 0
-    for linha in resto:
-        t = contar_tokens(linha)
-        if atual and tam + t > ALVO_PARTE:
-            partes.append(atual)
-            atual, tam = [], 0
-        atual.append(linha)
-        tam += t
-    if atual:
-        partes.append(atual)
-    return ["\n".join(([caput] if caput else []) + p) for p in partes]
+    parts, current, size = [], [], 0
+    for line in rest:
+        t = count_tokens(line)
+        if current and size + t > PART_TARGET:
+            parts.append(current)
+            current, size = [], 0
+        current.append(line)
+        size += t
+    if current:
+        parts.append(current)
+    return ["\n".join(([caput] if caput else []) + p) for p in parts]
 
 
-def estrutural(norma: str) -> list[Chunk]:
-    fonte = _fonte(norma)
+def structural(source_id: str) -> list[Chunk]:
+    source = get_source(source_id)
     chunks: list[Chunk] = []
-    chunk_do_ref: dict[str, int] = {}
+    chunk_of_ref: dict[str, int] = {}
 
-    def novo(item: dict, conteudo: str, **extra) -> int:
-        caminho = _contexto(item, fonte)
+    def new(item: dict, content: str, **extra) -> int:
+        path = _context(item, source)
         chunks.append(Chunk(
-            estrategia="estrutural", norma=norma, ref=item["ref"], ordem=len(chunks),
-            hierarquia=" > ".join([*caminho, item["numero"]]),
-            titulo_secao=item["titulo_secao"], conteudo=conteudo,
-            texto_indexado=" > ".join(caminho) + "\n" + conteudo,
-            metadata={"refs": [item["ref"]], "bloco": item["bloco"], "pagina": item["pagina"],
-                      "alteracoes": item["alteracoes"], "versao": fonte["versao"],
-                      "vigente_ate": fonte["vigente_ate"], "url_fonte": fonte["url"], **extra}))
+            strategy="structural", source=source_id, ref=item["ref"], position=len(chunks),
+            hierarchy=" > ".join([*path, item["number"]]),
+            section_title=item["section_title"], content=content,
+            indexed_text=" > ".join(path) + "\n" + content,
+            metadata={"refs": [item["ref"]], "block": item["block"], "page": item["page"],
+                      "amendments": item["amendments"], "version": source["version"],
+                      "valid_until": source["valid_until"], "source_url": source["url"],
+                      **extra}))
         return len(chunks) - 1
 
-    for item in _itens(norma):
-        conteudo = _conteudo(item)
-        tokens = contar_tokens(conteudo)
+    for item in _items(source_id):
+        content = _content(item)
+        tokens = count_tokens(content)
 
         if tokens < MIN_TOKENS:
-            alvo = chunk_do_ref.get(_pai(item) or "")
-            anterior = chunks[-1] if chunks else None
-            if alvo is None and anterior and anterior.metadata["bloco"] == item["bloco"] \
-                    and anterior.titulo_secao == item["titulo_secao"]:
-                alvo = len(chunks) - 1
-            if alvo is not None and \
-                    contar_tokens(chunks[alvo].conteudo) + tokens <= MAX_TOKENS:
-                c = chunks[alvo]
-                c.conteudo += "\n" + conteudo
-                c.texto_indexado += "\n" + conteudo
+            target = chunk_of_ref.get(_parent(item) or "")
+            previous = chunks[-1] if chunks else None
+            if target is None and previous and previous.metadata["block"] == item["block"] \
+                    and previous.section_title == item["section_title"]:
+                target = len(chunks) - 1
+            if target is not None and count_tokens(chunks[target].content) + tokens <= MAX_TOKENS:
+                c = chunks[target]
+                c.content += "\n" + content
+                c.indexed_text += "\n" + content
                 c.metadata["refs"].append(item["ref"])
-                c.metadata["alteracoes"] += item["alteracoes"]
-                chunk_do_ref[item["ref"]] = alvo
+                c.metadata["amendments"] += item["amendments"]
+                chunk_of_ref[item["ref"]] = target
                 continue
 
         if tokens > MAX_TOKENS:
-            partes = _dividir(conteudo)
-            primeiro = None
-            for i, parte in enumerate(partes, start=1):
-                idx = novo(item, parte, parte=f"{i}/{len(partes)}")
-                primeiro = idx if primeiro is None else primeiro
-            chunk_do_ref[item["ref"]] = primeiro
+            parts = _split(content)
+            first = None
+            for i, part in enumerate(parts, start=1):
+                idx = new(item, part, part=f"{i}/{len(parts)}")
+                first = idx if first is None else first
+            chunk_of_ref[item["ref"]] = first
         else:
-            chunk_do_ref[item["ref"]] = novo(item, conteudo)
+            chunk_of_ref[item["ref"]] = new(item, content)
     return chunks
 
 
-def fixo(norma: str) -> list[Chunk]:
-    """Baseline: janelas de caracteres sobre o texto limpo, na ordem do documento."""
-    fonte = _fonte(norma)
-    pedacos, spans, pos = [], [], 0
-    bloco = secao = None
-    for item in _itens(norma):
-        cabecalho = []
-        if item["bloco"] != bloco and item["bloco"] != "corpo":
-            cabecalho.append(f"{item['bloco'].upper()} - {item['bloco_titulo']}")
-        if item["titulo_secao"] != secao and item["titulo_secao"]:
-            cabecalho.append(item["titulo_secao"])
-        bloco, secao = item["bloco"], item["titulo_secao"]
-        for linha in cabecalho:
-            pedacos.append(linha)
-            pos += len(linha) + 2
-        conteudo = _conteudo(item)
-        spans.append((pos, pos + len(conteudo), item["ref"]))
-        pedacos.append(conteudo)
-        pos += len(conteudo) + 2
-    texto = "\n\n".join(pedacos)
+def fixed(source_id: str) -> list[Chunk]:
+    """Baseline: character windows over the clean text, in document order."""
+    source = get_source(source_id)
+    pieces, spans, pos = [], [], 0
+    block = section = None
+    for item in _items(source_id):
+        headers = []
+        if item["block"] != block and item["block"] != BODY:
+            headers.append(f"{item['block'].upper()} - {item['block_title']}")
+        if item["section_title"] != section and item["section_title"]:
+            headers.append(item["section_title"])
+        block, section = item["block"], item["section_title"]
+        for line in headers:
+            pieces.append(line)
+            pos += len(line) + 2
+        content = _content(item)
+        spans.append((pos, pos + len(content), item["ref"]))
+        pieces.append(content)
+        pos += len(content) + 2
+    text = "\n\n".join(pieces)
 
-    chunks, inicio = [], 0
-    while inicio < len(texto):
-        fim = min(inicio + TAMANHO, len(texto))
-        if fim < len(texto):  # recua até o último espaço para não cortar palavra
-            espaco = texto.rfind(" ", inicio + TAMANHO - 100, fim)
-            fim = espaco if espaco > inicio else fim
-        trecho = texto[inicio:fim].strip()
-        refs = [ref for a, b, ref in spans if a < fim and b > inicio]
+    chunks, start = [], 0
+    while start < len(text):
+        end = min(start + SIZE, len(text))
+        if end < len(text):  # back off to the last space so no word is cut
+            space = text.rfind(" ", start + SIZE - 100, end)
+            end = space if space > start else end
+        window = text[start:end].strip()
+        refs = [ref for a, b, ref in spans if a < end and b > start]
         chunks.append(Chunk(
-            estrategia="fixo", norma=norma, ref=None, ordem=len(chunks),
-            hierarquia=fonte["titulo"], titulo_secao=None, conteudo=trecho,
-            texto_indexado=trecho,
-            metadata={"refs": refs, "inicio": inicio, "fim": fim, "versao": fonte["versao"],
-                      "vigente_ate": fonte["vigente_ate"], "url_fonte": fonte["url"]}))
-        if fim >= len(texto):
+            strategy="fixed", source=source_id, ref=None, position=len(chunks),
+            hierarchy=source["title"], section_title=None, content=window,
+            indexed_text=window,
+            metadata={"refs": refs, "start": start, "end": end, "version": source["version"],
+                      "valid_until": source["valid_until"], "source_url": source["url"]}))
+        if end >= len(text):
             break
-        proximo = fim - SOBREPOSICAO
-        espaco = texto.find(" ", proximo, fim)
-        inicio = espaco + 1 if espaco != -1 else proximo
+        nxt = end - OVERLAP
+        space = text.find(" ", nxt, end)
+        start = space + 1 if space != -1 else nxt
     return chunks
 
 
-def salvar(chunks: list[Chunk], norma: str, estrategia: str) -> None:
-    destino = DATA_INTERIM / f"chunks-{norma.lower()}-{estrategia}.jsonl"
-    with destino.open("w", encoding="utf-8") as f:
+def save(chunks: list[Chunk], source_id: str, strategy: str) -> None:
+    target = DATA_INTERIM / f"chunks-{source_id.lower()}-{strategy}.jsonl"
+    with target.open("w", encoding="utf-8") as f:
         for c in chunks:
             f.write(json.dumps(asdict(c), ensure_ascii=False) + "\n")
-    tokens = np.array([contar_tokens(c.texto_indexado) for c in chunks])
+    tokens = np.array([count_tokens(c.indexed_text) for c in chunks])
     p = np.percentile(tokens, [10, 50, 90, 99]).astype(int).tolist()
-    print(f"{norma} {estrategia:10} {len(chunks):>5} chunks | tokens p10/p50/p90/p99={p} "
+    print(f"{source_id} {strategy:10} {len(chunks):>5} chunks | tokens p10/p50/p90/p99={p} "
           f"max={tokens.max()} total={tokens.sum():,}")
 
 
-def main(normas: list[str]) -> None:
-    for norma in normas:
-        salvar(estrutural(norma), norma, "estrutural")
-        salvar(fixo(norma), norma, "fixo")
+def main(sources: list[str]) -> None:
+    for source_id in sources:
+        save(structural(source_id), source_id, "structural")
+        save(fixed(source_id), source_id, "fixed")
 
 
 if __name__ == "__main__":

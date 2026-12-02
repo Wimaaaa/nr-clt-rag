@@ -1,6 +1,6 @@
-"""Aplica sql/schema.sql no DATABASE_URL e mostra a versão do pgvector.
+"""Apply sql/schema.sql to DATABASE_URL and print the pgvector version.
 
-Uso: python -m scripts.apply_schema
+Usage: python -m scripts.apply_schema
 """
 import psycopg
 
@@ -15,10 +15,10 @@ def main() -> None:
         vec = conn.execute(
             "select extversion from pg_extension where extname = 'vector'"
         ).fetchone()[0]
-        tabelas = [r[0] for r in conn.execute(
+        tables = [r[0] for r in conn.execute(
             "select tablename from pg_tables where schemaname = 'public' order by 1"
         )]
-    print(f"Postgres {pg} | pgvector {vec} | tabelas: {', '.join(tabelas)}")
+    print(f"Postgres {pg} | pgvector {vec} | tables: {', '.join(tables)}")
 
 
 if __name__ == "__main__":

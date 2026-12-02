@@ -11,15 +11,15 @@ cada rodada de avaliação, cada pergunta.
 
 ## Decisão
 
-- Tabela `uso_modelo`: uma linha por requisição ou lote, com operação, modelo, tokens de
+- Tabela `model_usage`: uma linha por requisição ou lote, com operação, modelo, tokens de
   entrada e saída, custo em US$, identificador da execução e detalhes.
 - Custo calculado com os tokens que **a API devolve** (`usage`), pela tabela de preços em
   `src/ledger.py`. Modelo sem preço registrado é recusado.
 - **Teto:** antes de chamar, estimar o custo localmente (tiktoken) e recusar se
-  `gasto acumulado + estimativa > ORCAMENTO_USD`.
+  `gasto acumulado + estimativa > BUDGET_USD`.
 - O registro usa conexão própria em autocommit: o gasto fica anotado mesmo se a operação que o
   originou falhar depois (a API cobra de qualquer jeito).
-- Relatório: `python -m scripts.uso`.
+- Relatório: `python -m scripts.usage`.
 
 ## Alternativas consideradas
 
@@ -35,5 +35,7 @@ cada rodada de avaliação, cada pergunta.
 - A estimativa local de embeddings bateu exatamente com o cobrado (244.421 tokens na carga
   da NR-12), porque o tokenizador é o mesmo. Para modelos de chat, a estimativa de saída é
   um teto, não um valor exato.
+- `cost_usd` é `numeric(16, 10)`: com 6 casas decimais, o embedding de uma pergunta
+  (cerca de 16 tokens, US$ 0,00000032) era arredondado para zero (migração 002).
 - `src/config.py` carrega o `.env` com `override=True`: uma `OPENAI_API_KEY` definida no
   sistema (de outra conta) não pode ser usada por engano.

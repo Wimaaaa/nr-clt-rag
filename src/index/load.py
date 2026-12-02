@@ -1,6 +1,9 @@
-"""Gera embeddings dos chunks e carrega no Postgres (substitui a carga anterior da norma).
+"""Embed the chunks and load them into Postgres (replaces the previous load of the source).
 
-Uso: python -m src.index.load NR-12 [--estrategias estrutural fixo]
+Usage: python -m src.index.load NR-12 [--strategies structural fixed]
+
+Embeddings are computed before the database transaction: if the API fails, the previous
+data stays intact, and whatever was spent is already in the ledger.
 """
 import argparse
 import json
@@ -10,57 +13,57 @@ from pgvector.psycopg import register_vector
 from psycopg.types.json import Jsonb
 
 from src import ledger
-from src.config import DATA_INTERIM, ROOT, env
-from src.index.embeddings import contar_tokens, embed, modelo
+from src.config import DATA_INTERIM, env
+from src.index.embeddings import count_tokens, embed, model
+from src.ingest.download import get_source
 
 
-def _upsert_fonte(conn, norma: str) -> None:
-    fontes = json.loads((ROOT / "data" / "fontes.json").read_text(encoding="utf-8"))
-    f = next(x for x in fontes if x["id"] == norma)
+def _upsert_source(conn, source_id: str) -> None:
+    s = get_source(source_id)
     conn.execute(
-        """insert into fontes (id, titulo, url, versao, vigente_ate, sha256, baixado_em)
+        """insert into sources (id, title, url, version, valid_until, sha256, downloaded_at)
            values (%s, %s, %s, %s, %s, %s, %s)
-           on conflict (id) do update set titulo = excluded.titulo, url = excluded.url,
-             versao = excluded.versao, vigente_ate = excluded.vigente_ate,
-             sha256 = excluded.sha256, baixado_em = excluded.baixado_em""",
-        (f["id"], f["titulo"], f["url"], f["versao"], f["vigente_ate"], f["sha256"],
-         f["baixado_em"]))
+           on conflict (id) do update set title = excluded.title, url = excluded.url,
+             version = excluded.version, valid_until = excluded.valid_until,
+             sha256 = excluded.sha256, downloaded_at = excluded.downloaded_at""",
+        (s["id"], s["title"], s["url"], s["version"], s["valid_until"], s["sha256"],
+         s["downloaded_at"]))
 
 
-def carregar(norma: str, estrategia: str) -> None:
-    caminho = DATA_INTERIM / f"chunks-{norma.lower()}-{estrategia}.jsonl"
-    chunks = [json.loads(linha) for linha in caminho.open(encoding="utf-8")]
-    textos = [c["texto_indexado"] for c in chunks]
-    tokens = sum(contar_tokens(t) for t in textos)
-    print(f"{norma}/{estrategia}: {len(chunks)} chunks, {tokens:,} tokens, "
-          f"estimativa US$ {ledger.custo(modelo(), tokens):.4f}")
+def load(source_id: str, strategy: str) -> None:
+    path = DATA_INTERIM / f"chunks-{source_id.lower()}-{strategy}.jsonl"
+    chunks = [json.loads(line) for line in path.open(encoding="utf-8")]
+    texts = [c["indexed_text"] for c in chunks]
+    tokens = sum(count_tokens(t) for t in texts)
+    print(f"{source_id}/{strategy}: {len(chunks)} chunks, {tokens:,} tokens, "
+          f"estimate USD {ledger.cost(model(), tokens):.4f}")
 
-    vetores = embed(textos, "embedding_carga", execucao=f"carga-{norma}-{estrategia}")
+    vectors = embed(texts, "embedding_load", run_id=f"load-{source_id}-{strategy}")
 
     with psycopg.connect(env("DATABASE_URL")) as conn:
         register_vector(conn)
-        _upsert_fonte(conn, norma)
-        conn.execute("delete from chunks where norma = %s and estrategia = %s",
-                     (norma, estrategia))
+        _upsert_source(conn, source_id)
+        conn.execute("delete from chunks where source = %s and strategy = %s",
+                     (source_id, strategy))
         with conn.cursor() as cur:
             cur.executemany(
-                """insert into chunks (estrategia, norma, ref, ordem, hierarquia, titulo_secao,
-                       conteudo, texto_indexado, metadata, embedding, embedding_model)
+                """insert into chunks (strategy, source, ref, position, hierarchy, section_title,
+                       content, indexed_text, metadata, embedding, embedding_model)
                    values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                [(c["estrategia"], c["norma"], c["ref"], c["ordem"], c["hierarquia"],
-                  c["titulo_secao"], c["conteudo"], c["texto_indexado"], Jsonb(c["metadata"]),
-                  v, modelo()) for c, v in zip(chunks, vetores)])
-    print(f"  carregado. Gasto acumulado no ledger: US$ {ledger.gasto_total():.4f}")
+                [(c["strategy"], c["source"], c["ref"], c["position"], c["hierarchy"],
+                  c["section_title"], c["content"], c["indexed_text"], Jsonb(c["metadata"]),
+                  v, model()) for c, v in zip(chunks, vectors)])
+    print(f"  loaded. Total spent in ledger: USD {ledger.total_spent():.4f}")
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("normas", nargs="+")
-    p.add_argument("--estrategias", nargs="+", default=["estrutural", "fixo"])
+    p.add_argument("sources", nargs="+")
+    p.add_argument("--strategies", nargs="+", default=["structural", "fixed"])
     args = p.parse_args()
-    for norma in args.normas:
-        for estrategia in args.estrategias:
-            carregar(norma, estrategia)
+    for source_id in args.sources:
+        for strategy in args.strategies:
+            load(source_id, strategy)
 
 
 if __name__ == "__main__":

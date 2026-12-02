@@ -1,57 +1,57 @@
--- Schema do nr-clt-rag. Idempotente: pode ser reaplicado.
+-- nr-clt-rag schema. Idempotent: safe to re-apply.
 create extension if not exists vector;
 
--- Uma linha por documento baixado (NR ou CLT), com versão e hash do original.
-create table if not exists fontes (
-    id            text primary key,          -- 'NR-10', 'NR-11', 'NR-12', 'CLT'
-    titulo        text not null,
-    url           text not null,
-    versao        text not null,             -- ex.: 'Portaria MTE nº 344/2024'
-    vigente_ate   date,                      -- null = sem data de fim conhecida
-    sha256        text not null,
-    baixado_em    timestamptz not null
+-- One row per downloaded document (an NR or the CLT), with version and hash of the original.
+create table if not exists sources (
+    id             text primary key,         -- 'NR-10', 'NR-11', 'NR-12', 'CLT'
+    title          text not null,
+    url            text not null,
+    version        text not null,            -- e.g. 'Portaria MTE nº 344/2024'
+    valid_until    date,                     -- null = no known end date
+    sha256         text not null,
+    downloaded_at  timestamptz not null
 );
 
--- Um trecho recuperável. As duas estratégias de chunking convivem na mesma tabela
--- para que a avaliação compare as duas com o mesmo código de busca.
+-- A retrievable passage. Both chunking strategies live in the same table so the
+-- evaluation compares them with the same search code.
 create table if not exists chunks (
     id               bigint generated always as identity primary key,
-    estrategia       text not null check (estrategia in ('estrutural', 'fixo')),
-    norma            text not null references fontes(id),
-    ref              text,                   -- '12.38', 'Anexo VIII:1.1', 'art. 59'; null no fixo
-    ordem            int  not null,          -- posição no documento (para ler vizinhos)
-    hierarquia       text not null default '',  -- 'NR-12 > Dispositivos de parada de emergência > 12.56'
-    titulo_secao     text,
-    conteudo         text not null,          -- texto da norma, como será citado
-    texto_indexado   text not null,          -- hierarquia + conteudo: o que vira embedding e tsvector
+    strategy         text not null check (strategy in ('structural', 'fixed')),
+    source           text not null references sources(id),
+    ref              text,                    -- '12.6.1', 'Anexo VIII:1.1', 'art. 59'; null for fixed
+    position         int  not null,           -- order in the document (to read neighbours)
+    hierarchy        text not null default '',  -- 'NR-12 ... > Dispositivos de parada de emergência > 12.6.1'
+    section_title    text,
+    content          text not null,           -- the regulation text, as it will be cited
+    indexed_text     text not null,           -- hierarchy + content: what gets embedded and tsvector'd
     metadata         jsonb not null default '{}'::jsonb,
-    tsv              tsvector generated always as (to_tsvector('portuguese', texto_indexado)) stored,
+    tsv              tsvector generated always as (to_tsvector('portuguese', indexed_text)) stored,
     embedding        vector(1536),
     embedding_model  text,
-    unique (estrategia, norma, ordem)
+    unique (strategy, source, position)
 );
 
--- Índices vetoriais parciais, um por estratégia: o HNSW filtra depois de achar
--- os vizinhos, então um índice que já contém só a estratégia certa evita perder resultados.
-create index if not exists chunks_emb_estrutural_hnsw on chunks
-    using hnsw (embedding vector_cosine_ops) where estrategia = 'estrutural';
-create index if not exists chunks_emb_fixo_hnsw on chunks
-    using hnsw (embedding vector_cosine_ops) where estrategia = 'fixo';
+-- Partial vector indexes, one per strategy: HNSW filters after finding neighbours, so an
+-- index that already contains only the right strategy avoids losing results.
+create index if not exists chunks_emb_structural_hnsw on chunks
+    using hnsw (embedding vector_cosine_ops) where strategy = 'structural';
+create index if not exists chunks_emb_fixed_hnsw on chunks
+    using hnsw (embedding vector_cosine_ops) where strategy = 'fixed';
 
-create index if not exists chunks_tsv_gin   on chunks using gin (tsv);
-create index if not exists chunks_norma_ref on chunks (estrategia, norma, ref);
+create index if not exists chunks_tsv_gin    on chunks using gin (tsv);
+create index if not exists chunks_source_ref on chunks (strategy, source, ref);
 
--- Ledger de uso de modelos: uma linha por chamada (ou lote) à API, com o custo calculado
--- a partir dos tokens que a própria API devolve. Serve para auditoria e para o teto de gasto.
-create table if not exists uso_modelo (
-    id              bigint generated always as identity primary key,
-    criado_em       timestamptz not null default now(),
-    operacao        text not null,           -- 'embedding_carga', 'embedding_consulta', 'chat_agente', 'eval'
-    modelo          text not null,
-    tokens_entrada  int  not null,
-    tokens_saida    int  not null default 0,
-    custo_usd       numeric(12, 6) not null,
-    execucao        text,                    -- identificador da execução (ex.: carga-NR-12-estrutural)
-    detalhes        jsonb not null default '{}'::jsonb
+-- Model usage ledger: one row per API request (or batch), with cost computed from the
+-- tokens the API reports. Used for auditing and for the spending cap.
+create table if not exists model_usage (
+    id             bigint generated always as identity primary key,
+    created_at     timestamptz not null default now(),
+    operation      text not null,             -- 'embedding_load', 'embedding_query', 'agent_chat', 'eval'
+    model          text not null,
+    input_tokens   int  not null,
+    output_tokens  int  not null default 0,
+    cost_usd       numeric(16, 10) not null,  -- one query embedding costs ~USD 0.0000003
+    run_id         text,                      -- run identifier (e.g. load-NR-12-structural)
+    details        jsonb not null default '{}'::jsonb
 );
-create index if not exists uso_modelo_criado_em on uso_modelo (criado_em);
+create index if not exists model_usage_created_at on model_usage (created_at);

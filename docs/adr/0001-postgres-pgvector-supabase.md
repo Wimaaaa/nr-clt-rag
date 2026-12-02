@@ -1,43 +1,45 @@
-# ADR 0001: PostgreSQL com pgvector num Supabase gratuito
+# ADR 0001: PostgreSQL with pgvector on a free Supabase project
 
-- **Status:** aceita
-- **Data:** 2026-12-02
+- **Status:** accepted
+- **Date:** 2026-12-02
 
-## Contexto
+## Context
 
-O projeto precisa guardar trechos com embedding (busca vetorial) e texto (busca textual em
-português) e combiná-los numa consulta. O Postgres local da máquina de desenvolvimento é
-17.5 sem pgvector, e compilar a extensão no Windows exige Visual Studio. O projeto é pessoal
-e precisa estar demonstrável em dois dias.
+The project must store passages with embeddings (vector search) and text (Portuguese
+full-text search) and combine both in one query. The local Postgres on the development
+machine is 17.5 without pgvector, and building the extension on Windows requires Visual
+Studio. This is a personal project that must be demonstrable within two days.
 
-## Decisão
+## Decision
 
-- PostgreSQL 17 com **pgvector** num projeto **Supabase gratuito** de conta pessoal, acessado
-  por connection string (`DATABASE_URL`, Session pooler, região São Paulo).
-- Busca vetorial e textual na mesma base: `vector(1536)` e `tsvector` gerado na tabela `chunks`.
-- **Data API desligada.** O código conecta direto no Postgres; expor as tabelas por REST com a
-  chave anônima não traz benefício e abre acesso sem RLS.
-- Motor de armazenamento padrão (heap), não OrioleDB.
-- `docker-compose.yml` com `pgvector/pgvector:pg17` para quem quiser reproduzir localmente.
+- PostgreSQL 17 with **pgvector** on a **free Supabase** project in a personal account,
+  reached through a connection string (`DATABASE_URL`, Session pooler, São Paulo region).
+- Vector and text search in the same database: `vector(1536)` and a generated `tsvector`
+  in the `chunks` table.
+- **Data API disabled.** The code connects to Postgres directly; exposing the tables over
+  REST with the anonymous key brings no benefit and opens access without RLS.
+- Default storage engine (heap), not OrioleDB.
+- A `docker-compose.yml` with `pgvector/pgvector:pg17` for anyone reproducing locally.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Banco vetorial dedicado (Qdrant, Pinecone, Weaviate):** separa vetor e texto em dois
-  sistemas e obriga a fundir resultados na aplicação. Para alguns milhares de trechos não há
-  ganho de escala que compense.
-- **Postgres local com pgvector compilado:** custo de setup no Windows sem retorno no prazo.
-- **Docker local como banco principal:** viável, mas o daemon não estava ativo e um banco
-  hospedado facilita a demonstração.
-- **OrioleDB (beta no Supabase):** resolve inchaço de tabela sob escrita intensa. A carga
-  aqui é de leitura, a escolha é irreversível no projeto e a compatibilidade com pgvector
-  não foi verificada.
+- **Dedicated vector database (Qdrant, Pinecone, Weaviate):** splits vectors and text into
+  two systems and forces result fusion in the application. For a few thousand passages
+  there is no scale gain to pay for it.
+- **Local Postgres with pgvector built from source:** setup cost on Windows with no return
+  within the deadline.
+- **Local Docker as the main database:** viable, but the daemon was not running, and a hosted
+  database makes the demo easier.
+- **OrioleDB (beta on Supabase):** solves table bloat under heavy writes. The workload here
+  is read-only, the choice is irreversible per project, and pgvector compatibility was not
+  verified.
 
-## Consequências
+## Consequences
 
-- O Supabase gratuito pausa após cerca de 7 dias sem uso: reativar antes de uma demonstração.
-- A conexão direta do plano gratuito é só IPv6; usar o Session pooler (porta 5432).
-- O schema é idempotente (`python -m scripts.apply_schema`) e roda igual no Docker.
+- Free Supabase projects pause after about 7 days without use: reactivate before a demo.
+- The free plan's direct connection is IPv6-only; use the Session pooler (port 5432).
+- The schema is idempotent (`python -m scripts.apply_schema`) and runs the same on Docker.
 
-## Evidência
+## Evidence
 
-`apply_schema` em 2026-12-02: Postgres 17.12, pgvector 0.8.2, tabelas criadas.
+`apply_schema` on 2026-12-02: Postgres 17.12, pgvector 0.8.2, tables created.

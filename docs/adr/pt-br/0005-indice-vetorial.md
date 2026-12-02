@@ -14,11 +14,11 @@ devolver menos que k linhas.
 ## Decisão
 
 - **HNSW** com `vector_cosine_ops`, parâmetros padrão (`m = 16`, `ef_construction = 64`).
-- **Um índice parcial por estratégia** (`where estrategia = 'estrutural'` e `'fixo'`): o filtro
+- **Um índice parcial por estratégia** (`where strategy = 'structural'` e `'fixed'`): o filtro
   de estratégia já está embutido no índice.
 - Na consulta: `hnsw.ef_search = 100` e `hnsw.iterative_scan = relaxed_order` (pgvector ≥ 0.8),
   para que o filtro por norma não reduza o número de resultados.
-- GIN em `tsv` e B-tree em `(estrategia, norma, ref)`.
+- GIN em `tsv` e B-tree em `(strategy, source, ref)`.
 
 ## Alternativas consideradas
 
@@ -40,5 +40,5 @@ devolver menos que k linhas.
 
 `EXPLAIN ANALYZE` em 2026-12-02 (NR-12, 997 chunks estruturais): o planejador escolheu
 varredura completa + ordenação, 6,5 ms. Com `enable_sort = off` e `enable_seqscan = off`
-usou `chunks_emb_estrutural_hnsw`, 0,7 ms, e devolveu os mesmos 20 resultados da busca exata
+usou `chunks_emb_structural_hnsw`, 0,7 ms, e devolveu os mesmos 20 resultados da busca exata
 (recall@20 = 1,00).

@@ -1,4 +1,4 @@
-# Alternativa local ao Supabase: Postgres 17 com pgvector e o schema aplicado na criação.
+# Local alternative to Supabase: Postgres 17 with pgvector and the schema applied on creation.
 services:
   db:
     image: pgvector/pgvector:pg17

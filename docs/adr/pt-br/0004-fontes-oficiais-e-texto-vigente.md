@@ -1,6 +1,6 @@
 # ADR 0004: Fontes oficiais e indexação só do texto vigente
 
-- **Status:** aceita (implementação da CLT parcial, ver `docs/plano.md`)
+- **Status:** aceita (implementação da CLT parcial, ver `docs/plan.md`)
 - **Data:** 2026-12-02
 
 ## Contexto
@@ -18,9 +18,9 @@
 ## Decisão
 
 - Baixar de fonte oficial e guardar o original em `data/raw/` (fora do git), com SHA-256,
-  data de download, versão e vigência em `data/fontes.json` (no git).
+  data de download, versão e vigência em `data/sources.json` (no git).
 - Indexar **só o texto vigente na data da carga**. NR-10: versão de 2019, com
-  `vigente_ate = 2027-05-31`.
+  `valid_until = 2027-05-31`.
 - Na CLT, descartar redações riscadas (`<strike>`, `<s>`, `<del>` e CSS `line-through`) e
   redações com vigência encerrada. Anotações como "(Redação dada pela Lei nº 13.467, de 2017)"
   saem do texto e vão para os metadados.
@@ -36,7 +36,7 @@
 
 ## Consequências
 
-- Recarregar quando uma norma mudar: comparar o hash em `fontes.json` revela a mudança.
+- Recarregar quando uma norma mudar: comparar o hash em `sources.json` revela a mudança.
 - Em 01/06/2027 a NR-10 indexada deixa de valer.
 - Artigos inteiramente revogados não são indexados; o sistema não responde "o art. X foi
   revogado".

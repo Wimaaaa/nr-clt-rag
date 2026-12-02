@@ -21,7 +21,7 @@ Extração e chunking são etapas separadas: a extração gera um registro por i
   anterior da mesma seção. A junção não passa de **400 tokens**.
 - Item com mais de 400 tokens se divide por alínea ou definição em partes de até 300 tokens,
   **repetindo o texto do caput** em cada parte. Na CLT, artigo longo se divide por parágrafo.
-- Duas colunas de texto: `conteudo` (o texto citável, com o número do item) e `texto_indexado`
+- Duas colunas de texto: `content` (o texto citável, com o número do item) e `indexed_text`
   (caminho hierárquico + conteúdo), que é o que vira embedding e `tsvector`.
 - `metadata.refs` lista todos os itens cobertos pelo chunk.
 
@@ -40,7 +40,7 @@ espaço, sobre o **mesmo texto limpo** (com títulos de seção), sem prefixo hi
 
 ## Consequências
 
-- As duas estratégias convivem na tabela `chunks` (coluna `estrategia`) e são avaliadas com o
+- As duas estratégias convivem na tabela `chunks` (coluna `strategy`) e são avaliadas com o
   mesmo gabarito via `metadata.refs`. O baseline é favorecido: um chunk que toca o item conta
   como acerto mesmo cortando-o.
 - O baseline difere em duas variáveis (fronteira do corte e prefixo hierárquico). Separar o

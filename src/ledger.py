@@ -1,7 +1,7 @@
-"""Ledger de uso de modelos pagos: preço, teto de gasto e registro por chamada.
+"""Usage ledger for paid models: prices, spending cap and one record per call.
 
-O custo é calculado com os tokens que a API devolve em `usage`. Confira de tempos em
-tempos com o painel de uso da OpenAI; a diferença deve ser só de arredondamento.
+Cost is computed from the tokens the API reports in `usage`. Reconcile with the OpenAI
+usage dashboard from time to time; the difference should be rounding only.
 """
 from decimal import Decimal
 
@@ -10,50 +10,52 @@ from psycopg.types.json import Jsonb
 
 from src.config import env
 
-# US$ por 1 milhão de tokens: (entrada, saída). Conferido em 2026-12-02.
-# Modelo sem preço registrado aqui é recusado: o custo nunca fica sem cálculo.
-PRECOS_POR_MILHAO: dict[str, tuple[Decimal, Decimal]] = {
+# USD per 1 million tokens: (input, output). Checked on 2026-12-02.
+# A model without a price here is refused: cost is never left uncomputed.
+PRICES_PER_MILLION: dict[str, tuple[Decimal, Decimal]] = {
     "text-embedding-3-small": (Decimal("0.02"), Decimal("0")),
 }
 
 
-class OrcamentoExcedido(RuntimeError):
+class BudgetExceeded(RuntimeError):
     pass
 
 
-def custo(modelo: str, tokens_entrada: int, tokens_saida: int = 0) -> Decimal:
-    if modelo not in PRECOS_POR_MILHAO:
-        raise KeyError(f"Registre o preço de {modelo} em src/ledger.py antes de usá-lo")
-    entrada, saida = PRECOS_POR_MILHAO[modelo]
-    return (entrada * tokens_entrada + saida * tokens_saida) / Decimal(1_000_000)
+def cost(model: str, input_tokens: int, output_tokens: int = 0) -> Decimal:
+    if model not in PRICES_PER_MILLION:
+        raise KeyError(f"Register the price of {model} in src/ledger.py before using it")
+    price_in, price_out = PRICES_PER_MILLION[model]
+    return (price_in * input_tokens + price_out * output_tokens) / Decimal(1_000_000)
 
 
-def _conectar():
+def _connect():
     return psycopg.connect(env("DATABASE_URL"), autocommit=True)
 
 
-def gasto_total() -> Decimal:
-    with _conectar() as conn:
-        return conn.execute("select coalesce(sum(custo_usd), 0) from uso_modelo").fetchone()[0]
+def total_spent() -> Decimal:
+    with _connect() as conn:
+        return conn.execute("select coalesce(sum(cost_usd), 0) from model_usage").fetchone()[0]
 
 
-def verificar_orcamento(custo_estimado: Decimal) -> None:
-    orcamento = Decimal(env("ORCAMENTO_USD", "5"))
-    gasto = gasto_total()
-    if gasto + custo_estimado > orcamento:
-        raise OrcamentoExcedido(
-            f"Gasto acumulado US$ {gasto:.4f} + estimativa US$ {custo_estimado:.4f} "
-            f"passa do orçamento de US$ {orcamento}")
+def check_budget(estimated_cost: Decimal) -> None:
+    budget = Decimal(env("BUDGET_USD", "5"))
+    spent = total_spent()
+    if spent + estimated_cost > budget:
+        raise BudgetExceeded(
+            f"Spent USD {spent:.4f} + estimate USD {estimated_cost:.4f} "
+            f"exceeds the budget of USD {budget}")
 
 
-def registrar(operacao: str, modelo: str, tokens_entrada: int, tokens_saida: int = 0,
-              execucao: str | None = None, detalhes: dict | None = None) -> Decimal:
-    valor = custo(modelo, tokens_entrada, tokens_saida)
-    with _conectar() as conn:
+def record(operation: str, model: str, input_tokens: int, output_tokens: int = 0,
+           run_id: str | None = None, details: dict | None = None) -> Decimal:
+    """Write one ledger row. Uses its own autocommit connection so the spend is recorded
+    even if the operation that caused it fails afterwards (the API charges anyway)."""
+    value = cost(model, input_tokens, output_tokens)
+    with _connect() as conn:
         conn.execute(
-            """insert into uso_modelo
-               (operacao, modelo, tokens_entrada, tokens_saida, custo_usd, execucao, detalhes)
+            """insert into model_usage
+               (operation, model, input_tokens, output_tokens, cost_usd, run_id, details)
                values (%s, %s, %s, %s, %s, %s, %s)""",
-            (operacao, modelo, tokens_entrada, tokens_saida, valor, execucao,
-             Jsonb(detalhes or {})))
-    return valor
+            (operation, model, input_tokens, output_tokens, value, run_id,
+             Jsonb(details or {})))
+    return value

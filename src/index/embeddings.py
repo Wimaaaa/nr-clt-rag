@@ -1,6 +1,4 @@
-"""Geração de embeddings com a OpenAI, sempre passando pelo ledger."""
-from decimal import Decimal
-
+"""OpenAI embeddings, always going through the usage ledger."""
 import numpy as np
 import tiktoken
 from openai import OpenAI
@@ -8,30 +6,29 @@ from openai import OpenAI
 from src import ledger
 from src.config import env
 
-LOTE = 256  # textos por requisição (a API aceita até 2048 e 300 mil tokens)
-_enc = tiktoken.get_encoding("cl100k_base")  # tokenizador dos modelos text-embedding-3
+BATCH = 256  # texts per request (the API accepts up to 2048 and 300k tokens)
+_enc = tiktoken.get_encoding("cl100k_base")  # tokenizer of the text-embedding-3 models
 
 
-def modelo() -> str:
+def model() -> str:
     return env("EMBEDDING_MODEL", "text-embedding-3-small")
 
 
-def contar_tokens(texto: str) -> int:
-    return len(_enc.encode(texto))
+def count_tokens(text: str) -> int:
+    return len(_enc.encode(text))
 
 
-def embed(textos: list[str], operacao: str, execucao: str | None = None) -> np.ndarray:
-    """Devolve uma matriz (len(textos), dimensões) e registra cada lote no ledger."""
-    nome = modelo()
-    estimativa = ledger.custo(nome, sum(contar_tokens(t) for t in textos))
-    ledger.verificar_orcamento(estimativa)
+def embed(texts: list[str], operation: str, run_id: str | None = None) -> np.ndarray:
+    """Return a (len(texts), dimensions) matrix and record each batch in the ledger."""
+    name = model()
+    ledger.check_budget(ledger.cost(name, sum(count_tokens(t) for t in texts)))
 
-    cliente = OpenAI(api_key=env("OPENAI_API_KEY"))
-    vetores, total = [], Decimal(0)
-    for inicio in range(0, len(textos), LOTE):
-        lote = textos[inicio:inicio + LOTE]
-        resp = cliente.embeddings.create(model=nome, input=lote)
-        vetores += [d.embedding for d in sorted(resp.data, key=lambda d: d.index)]
-        total += ledger.registrar(operacao, nome, resp.usage.prompt_tokens,
-                                  execucao=execucao, detalhes={"textos": len(lote)})
-    return np.array(vetores, dtype=np.float32)
+    client = OpenAI(api_key=env("OPENAI_API_KEY"))
+    vectors = []
+    for start in range(0, len(texts), BATCH):
+        batch = texts[start:start + BATCH]
+        resp = client.embeddings.create(model=name, input=batch)
+        vectors += [d.embedding for d in sorted(resp.data, key=lambda d: d.index)]
+        ledger.record(operation, name, resp.usage.prompt_tokens,
+                      run_id=run_id, details={"texts": len(batch)})
+    return np.array(vectors, dtype=np.float32)

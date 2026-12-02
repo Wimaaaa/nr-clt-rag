@@ -1,36 +1,42 @@
 # nr-clt-rag
 
-Assistente de RAG sobre normas de segurança do trabalho (NR-10, NR-11, NR-12) e a CLT, com
-chunking estrutural, busca híbrida (pgvector + full-text do Postgres, RRF) e respostas citadas.
-Projeto pessoal; só fontes públicas.
+RAG assistant over Brazilian workplace safety standards (NR-10, NR-11, NR-12) and labour law
+(CLT), with structure-aware chunking, hybrid search (pgvector + Postgres full-text, RRF) and
+cited answers. Personal project; public sources only.
 
-## Onde ler
+## Where to read
 
-- Estado, pendências e próximo passo: [`docs/plano.md`](docs/plano.md). Comece por aqui.
-- Decisões e alternativas: [`docs/adr/`](docs/adr/README.md).
+- State, open items and next step: [`docs/plan.md`](docs/plan.md). Start here.
+- Decisions and alternatives: [`docs/adr/`](docs/adr/README.md) (Portuguese mirror in
+  `docs/adr/pt-br/`).
 
-## Comandos
+## Commands
 
-Python 3.12, ambiente em `.venv` (`.venv/Scripts/python` no Windows).
-No Windows, defina `PYTHONIOENCODING=utf-8` para ver acentos no console.
+Python 3.12, environment in `.venv` (`.venv/Scripts/python` on Windows).
+On Windows, set `PYTHONIOENCODING=utf-8` to see accents in the console.
 
 ```bash
-python -m scripts.apply_schema          # aplica sql/schema.sql (idempotente)
-python -m src.ingest.download           # baixa as fontes, atualiza data/fontes.json
-python -m src.ingest.extract_nr NR-12   # PDF -> data/interim/nr-12.jsonl
-python -m src.ingest.extract_clt        # HTML -> data/interim/clt.jsonl
-python -m src.ingest.chunk NR-12        # itens -> chunks estrutural e fixo
-python -m src.index.load NR-12          # embeddings + carga (passa pelo ledger)
-python -m src.retrieval.vetorial "pergunta" [--estrategia fixo] [--normas NR-12]
-python -m scripts.uso                   # gasto por operação e modelo
+python -m scripts.apply_schema           # apply sql/schema.sql (idempotent)
+python -m scripts.apply_sql <file.sql>   # one-off migration in sql/migrations/
+python -m src.ingest.download            # download sources, update data/sources.json
+python -m src.ingest.extract_nr NR-12    # PDF  -> data/interim/nr-12.jsonl
+python -m src.ingest.extract_clt         # HTML -> data/interim/clt.jsonl
+python -m src.ingest.chunk NR-12         # items -> structural and fixed chunks
+python -m src.index.load NR-12           # embeddings + load (goes through the ledger)
+python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources NR-12]
+python -m scripts.usage                  # spend by operation and model
 ```
 
-## Regras
+## Rules
 
-- Segredos só no `.env` (fora do git); `.env.example` sem valores.
-- Toda chamada a modelo pago passa por `src/ledger.py` (preço registrado e teto de gasto).
-- Indexar só texto vigente; redação revogada nunca entra no índice (ADR 0004).
-- Depois de mudar um extrator, inspecione a saída (contagens por bloco, maiores e menores
-  itens, duplicados). Erro de extração não gera exceção, gera resposta pior.
-- Commits direto na `main`.
-- Uma decisão nova com alternativas reais vira ADR; o estado vai em `docs/plano.md`.
+- Code, schema and comments in English. Corpus, refs and citations stay in Portuguese.
+- Secrets only in `.env` (outside git); `.env.example` without values.
+- Every call to a paid model goes through `src/ledger.py` (registered price and spending cap).
+- Index only the text in force; repealed wording never enters the index (ADR 0004).
+- After changing an extractor, inspect its output (counts per block, largest and smallest
+  items, duplicates). Extraction errors do not raise; they produce worse answers.
+- Schema changes on the live database go through a numbered file in `sql/migrations/`;
+  keep `sql/schema.sql` as the full current schema.
+- Commit straight to `main`.
+- A new decision with real alternatives becomes an ADR (English + `pt-br/`); state goes to
+  `docs/plan.md`.

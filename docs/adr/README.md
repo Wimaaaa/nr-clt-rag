@@ -1,19 +1,22 @@
-# Decisões de arquitetura (ADRs)
+# Architecture decision records
 
-Uma ADR registra **uma decisão com alternativas reais**: contexto, decisão, alternativas
-descartadas, consequências e, quando houver, a evidência medida. Estado de execução e
-pendências ficam em [`docs/plano.md`](../plano.md), não aqui.
+Portuguese versions: [`pt-br/`](pt-br/README.md). This English version is the reference;
+when an ADR changes, update both in the same commit.
 
-Para mudar uma decisão, escreva uma ADR nova e marque a antiga como "substituída por NNNN".
+An ADR records **one decision with real alternatives**: context, decision, discarded
+alternatives, consequences and, when available, measured evidence. Execution state and open
+items live in [`docs/plan.md`](../plan.md), not here.
 
-| ADR | Decisão | Status |
+To change a decision, write a new ADR and mark the old one "superseded by NNNN".
+
+| ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-postgres-pgvector-supabase.md) | PostgreSQL + pgvector num Supabase gratuito | aceita |
-| [0002](0002-modelo-de-embedding.md) | `text-embedding-3-small`, 1536 dimensões, cosseno | aceita |
-| [0003](0003-chunking-estrutural.md) | Chunking estrutural por item/artigo, com baseline fixo | aceita |
-| [0004](0004-fontes-oficiais-e-texto-vigente.md) | Fontes oficiais e indexação só do texto vigente | aceita |
-| [0005](0005-indice-vetorial.md) | HNSW parcial por estratégia, com varredura iterativa | aceita |
-| [0006](0006-ledger-de-uso-e-teto-de-gasto.md) | Ledger de uso de modelos e teto de gasto | aceita |
+| [0001](0001-postgres-pgvector-supabase.md) | PostgreSQL + pgvector on a free Supabase project | accepted |
+| [0002](0002-embedding-model.md) | `text-embedding-3-small`, 1536 dimensions, cosine | accepted |
+| [0003](0003-structural-chunking.md) | Structural chunking by item/article, with a fixed-size baseline | accepted |
+| [0004](0004-official-sources-and-text-in-force.md) | Official sources; index only the text in force | accepted |
+| [0005](0005-vector-index.md) | Partial HNSW per strategy, with iterative scan | accepted |
+| [0006](0006-usage-ledger-and-spending-cap.md) | Model usage ledger and spending cap | accepted |
 
-Previstas: busca híbrida com RRF e atalho por referência; agente com citações; método de
-avaliação.
+Planned: hybrid search with RRF and exact-reference shortcut; agent with citations;
+evaluation method.

@@ -1,16 +1,16 @@
-"""Extrai os itens numerados de uma NR (PDF do MTE) para data/interim/<nr>.jsonl.
+"""Extract the numbered items of an NR (MTE PDF) into data/interim/<nr>.jsonl.
 
-Uso: python -m src.ingest.extract_nr NR-12 [NR-10 NR-11]
+Usage: python -m src.ingest.extract_nr NR-12 [NR-10 NR-11]
 
-Uma linha do JSONL por item ("12.38.1", "Anexo VIII:1.1", "Anexo IV:Ação positiva"),
-com o texto já limpo. Juntar e dividir itens é papel do chunking, não desta etapa.
+One JSONL line per item ("12.6.1", "Anexo VIII:1.1", "Anexo IV:Ação positiva"), with clean
+text. Merging and splitting items is the chunker's job, not this step's.
 
-Como o texto do PDF é organizado:
-- Toda página começa com "Este texto não substitui o publicado no DOU".
-- Itens são separados por linha em branco; alíneas a), b)... vêm em linhas seguidas.
-- Itens de primeiro nível do bloco (12.6 no corpo, "4." num anexo) com texto curto
-  são títulos de seção, não requisitos.
-- Anexos começam em "ANEXO VIII da NR-12" + linha de título e reiniciam a numeração.
+How the PDF text is laid out:
+- Every page starts with "Este texto não substitui o publicado no DOU".
+- Items are separated by a blank line; alíneas a), b)... come on consecutive lines.
+- First-level items of a block (12.6 in the body, "4." in an annex) with short text are
+  section titles, not requirements.
+- Annexes start at "ANEXO VIII da NR-12" + a title line, and restart the numbering.
 """
 import json
 import re
@@ -21,188 +21,189 @@ import pymupdf
 
 from src.config import DATA_INTERIM, DATA_RAW
 
-CABECALHO = "Este texto não substitui o publicado no DOU"
-RE_ANEXO = re.compile(r"^ANEXO\s+([IVXL]+)\s+da\s+NR-?\s?\d+", re.I)
+PAGE_HEADER = "Este texto não substitui o publicado no DOU"
+RE_ANNEX = re.compile(r"^ANEXO\s+([IVXL]+)\s+da\s+NR-?\s?\d+", re.I)
 RE_ITEM = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S.*)$", re.S)
-RE_ALTERACAO = re.compile(
+RE_AMENDMENT = re.compile(
     r"\s*\((?:Alterad[oa]|Incluíd[oa]|Inserid[oa]|Revogad[oa]|Redação dada)[^)]*\)", re.S)
-RE_TERMO_GLOSSARIO = re.compile(r"^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^:]{1,80}):\s")
-RE_QUEBRA_LOGICA = re.compile(r"^(?:[a-z]\)|[IVXL]+\s*[-–]|•)")  # alínea, inciso, marcador
-TITULO_MAX = 110  # caracteres; acima disso um item de 1º nível é requisito, não título
+RE_GLOSSARY_TERM = re.compile(r"^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^:]{1,80}):\s")
+RE_LOGICAL_BREAK = re.compile(r"^(?:[a-z]\)|[IVXL]+\s*[-–]|•)")  # alínea, inciso, bullet
+TITLE_MAX = 110  # characters; above this a first-level item is a requirement, not a title
+BODY = "body"
 
 
 @dataclass
 class Item:
-    norma: str
-    bloco: str                 # "corpo" ou "Anexo VIII"
-    bloco_titulo: str          # título da NR ou do anexo
-    numero: str                # "12.38.1", "1.1" ou o termo do glossário
-    titulo_secao: str
-    pagina: int
-    linhas: list[str] = field(default_factory=list)
-    alteracoes: list[str] = field(default_factory=list)
+    standard: str
+    block: str                 # "body" or "Anexo VIII"
+    block_title: str           # title of the NR or of the annex
+    number: str                # "12.6.1", "1.1" or the glossary term
+    section_title: str
+    page: int
+    lines: list[str] = field(default_factory=list)
+    amendments: list[str] = field(default_factory=list)
 
     @property
     def ref(self) -> str:
-        return self.numero if self.bloco == "corpo" else f"{self.bloco}:{self.numero}"
+        return self.number if self.block == BODY else f"{self.block}:{self.number}"
 
 
-def _linhas_com_pagina(pdf_path) -> list[tuple[int, str]]:
+def _lines_with_page(pdf_path) -> list[tuple[int, str]]:
     doc = pymupdf.open(pdf_path)
-    linhas = []
-    titulo_pendente, titulo_idx = False, None
-    for num, pagina in enumerate(doc, start=1):
-        for linha in pagina.get_text().splitlines():
-            linha = linha.strip()
-            if linha == CABECALHO:
+    lines = []
+    title_pending, title_idx = False, None
+    for page_no, page in enumerate(doc, start=1):
+        for line in page.get_text().splitlines():
+            line = line.strip()
+            if line == PAGE_HEADER:
                 continue
-            # O marcador de anexo e o título seguinte nem sempre têm linha em branco
-            # em volta; força cada um a ser um parágrafo próprio.
-            if RE_ANEXO.match(linha):
-                linhas += [(num, ""), (num, linha), (num, "")]
-                titulo_pendente, titulo_idx = True, None
+            # The annex marker and the following title do not always have blank lines
+            # around them; force each to be a paragraph of its own.
+            if RE_ANNEX.match(line):
+                lines += [(page_no, ""), (page_no, line), (page_no, "")]
+                title_pending, title_idx = True, None
                 continue
-            if titulo_pendente and linha:
-                if linha.isupper():  # título em maiúsculas, possivelmente em várias linhas
-                    if titulo_idx is None:
-                        linhas += [(num, linha), (num, "")]
-                        titulo_idx = len(linhas) - 2
+            if title_pending and line:
+                if line.isupper():  # upper-case title, possibly over several lines
+                    if title_idx is None:
+                        lines += [(page_no, line), (page_no, "")]
+                        title_idx = len(lines) - 2
                     else:
-                        n0, t0 = linhas[titulo_idx]
-                        linhas[titulo_idx] = (n0, f"{t0} {linha}")
+                        p0, t0 = lines[title_idx]
+                        lines[title_idx] = (p0, f"{t0} {line}")
                     continue
-                titulo_pendente = False
-            linhas.append((num, linha))
-        linhas.append((num, ""))  # quebra de página também separa parágrafos
-    return linhas
+                title_pending = False
+            lines.append((page_no, line))
+        lines.append((page_no, ""))  # a page break also separates paragraphs
+    return lines
 
 
-def _paragrafos(linhas):
-    """Agrupa linhas em parágrafos (separados por linha em branco).
+def _paragraphs(lines):
+    """Group lines into paragraphs (separated by blank lines).
 
-    Linhas quebradas pelo layout são unidas por espaço; alíneas e incisos ficam em
-    linhas próprias, porque essa quebra é lógica e o chunking pode precisar dela.
+    Lines wrapped by the layout are joined with a space; alíneas and incisos keep their
+    own line, because that break is logical and the chunker may need it.
     """
-    atual, pagina = [], None
-    for num, linha in linhas:
-        if not linha:
-            if atual:
-                yield pagina, atual
-            atual, pagina = [], None
+    current, page = [], None
+    for page_no, line in lines:
+        if not line:
+            if current:
+                yield page, current
+            current, page = [], None
             continue
-        if pagina is None:
-            pagina = num
-        nova_definicao = (atual and atual[-1].endswith(".")
-                          and RE_TERMO_GLOSSARIO.match(linha))
-        if atual and not RE_QUEBRA_LOGICA.match(linha) and not nova_definicao:
-            atual[-1] = _juntar(atual[-1], linha)
+        if page is None:
+            page = page_no
+        new_definition = (current and current[-1].endswith(".")
+                          and RE_GLOSSARY_TERM.match(line))
+        if current and not RE_LOGICAL_BREAK.match(line) and not new_definition:
+            current[-1] = _join(current[-1], line)
         else:
-            atual.append(linha)
-    if atual:
-        yield pagina, atual
+            current.append(line)
+    if current:
+        yield page, current
 
 
-def _juntar(a: str, b: str) -> str:
-    # palavra hifenizada pelo layout: "equipa-" + "mento"
+def _join(a: str, b: str) -> str:
+    # word hyphenated by the layout: "equipa-" + "mento"
     if a.endswith("-") and b[:1].islower():
         return a[:-1] + b
     return f"{a} {b}"
 
 
-def _chave(numero: str) -> tuple[int, ...]:
-    return tuple(int(p) for p in numero.split("."))
+def _key(number: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in number.split("."))
 
 
-def extrair(norma: str, pdf_path) -> list[Item]:
-    prefixo = norma.split("-")[1].lstrip("0")  # "NR-12" -> "12"
-    paragrafos = list(_paragrafos(_linhas_com_pagina(pdf_path)))
+def extract(standard: str, pdf_path) -> list[Item]:
+    prefix = standard.split("-")[1].lstrip("0")  # "NR-12" -> "12"
+    paragraphs = list(_paragraphs(_lines_with_page(pdf_path)))
 
-    # O corpo começa no último "12.1 ..." antes do primeiro "12.1.1 ..." (pula capa e sumário).
-    inicio_item = next(i for i, (_, p) in enumerate(paragrafos)
-                       if p[0].startswith(f"{prefixo}.1.1 "))
-    inicio = max(i for i in range(inicio_item)
-                 if re.match(rf"^{prefixo}\.1\.?\s", paragrafos[i][1][0]))
+    # The body starts at the last "12.1 ..." before the first "12.1.1 ..." (skips cover and TOC).
+    first_item = next(i for i, (_, p) in enumerate(paragraphs)
+                      if p[0].startswith(f"{prefix}.1.1 "))
+    start = max(i for i in range(first_item)
+                if re.match(rf"^{prefix}\.1\.?\s", paragraphs[i][1][0]))
 
-    titulo_nr = next(p[0] for _, p in paragrafos[:inicio] if p[0].startswith("NR"))
-    itens: list[Item] = []
-    bloco, bloco_titulo, nivel_titulo = "corpo", titulo_nr, 2
-    secao, ultimo, ultimo_era_titulo = "", (), False
-    glossario = esperando_titulo_anexo = False
+    nr_title = next(p[0] for _, p in paragraphs[:start] if p[0].startswith("NR"))
+    items: list[Item] = []
+    block, block_title, title_level = BODY, nr_title, 2
+    section, last, last_was_title = "", (), False
+    glossary = awaiting_annex_title = False
 
-    for pagina, linhas in paragrafos[inicio:]:
-        primeira = linhas[0]
+    for page, lines in paragraphs[start:]:
+        first = lines[0]
 
-        m = RE_ANEXO.match(primeira)
+        m = RE_ANNEX.match(first)
         if m:
-            bloco = f"Anexo {m.group(1).upper()}"
-            nivel_titulo, ultimo, ultimo_era_titulo = 1, (), False
-            esperando_titulo_anexo = True
+            block = f"Anexo {m.group(1).upper()}"
+            title_level, last, last_was_title = 1, (), False
+            awaiting_annex_title = True
             continue
-        if esperando_titulo_anexo:
-            bloco_titulo = primeira
-            glossario = "GLOSS" in bloco_titulo.upper()
-            secao = bloco_titulo.capitalize()
-            esperando_titulo_anexo = False
+        if awaiting_annex_title:
+            block_title = first
+            glossary = "GLOSS" in block_title.upper()
+            section = block_title.capitalize()
+            awaiting_annex_title = False
             continue
 
-        m = RE_ITEM.match(primeira)
-        if m and not glossario:
-            numero, texto = m.group(1), m.group(2)
-            chave = _chave(numero)
-            # Número que não avança na sequência é referência no meio do texto
-            # ("conforme subitem 12.5.1.1 desta NR"), não um item novo.
-            avanca = chave > ultimo or (chave == ultimo and ultimo_era_titulo)
-            if bloco == "corpo" and not numero.startswith(f"{prefixo}."):
-                avanca = False
-            if avanca:
-                eh_titulo = (len(chave) == nivel_titulo and len(texto) <= TITULO_MAX
-                             and len(linhas) == 1 and not texto.rstrip().endswith((";", ":")))
-                ultimo, ultimo_era_titulo = chave, eh_titulo
-                if eh_titulo:
-                    secao = texto.rstrip(" .")
+        m = RE_ITEM.match(first)
+        if m and not glossary:
+            number, text = m.group(1), m.group(2)
+            key = _key(number)
+            # A number that does not move the sequence forward is a reference inside the
+            # text ("conforme subitem 12.5.1.1 desta NR"), not a new item.
+            advances = key > last or (key == last and last_was_title)
+            if block == BODY and not number.startswith(f"{prefix}."):
+                advances = False
+            if advances:
+                is_title = (len(key) == title_level and len(text) <= TITLE_MAX
+                            and len(lines) == 1 and not text.rstrip().endswith((";", ":")))
+                last, last_was_title = key, is_title
+                if is_title:
+                    section = text.rstrip(" .")
                     continue
-                itens.append(Item(norma, bloco, bloco_titulo, numero, secao, pagina,
-                                  [texto, *linhas[1:]]))
+                items.append(Item(standard, block, block_title, number, section, page,
+                                  [text, *lines[1:]]))
                 continue
 
-        if glossario:
-            for linha in linhas:
-                t = RE_TERMO_GLOSSARIO.match(linha)
-                anterior_fechou = not itens or itens[-1].bloco != bloco \
-                    or itens[-1].linhas[-1].rstrip().endswith((".", ")"))
-                if t and anterior_fechou:
-                    itens.append(Item(norma, bloco, bloco_titulo, t.group(1).strip(),
-                                      "Glossário", pagina, [linha]))
-                elif itens and itens[-1].bloco == bloco:
-                    itens[-1].linhas[-1] = _juntar(itens[-1].linhas[-1], linha)
+        if glossary:
+            for line in lines:
+                t = RE_GLOSSARY_TERM.match(line)
+                previous_closed = not items or items[-1].block != block \
+                    or items[-1].lines[-1].rstrip().endswith((".", ")"))
+                if t and previous_closed:
+                    items.append(Item(standard, block, block_title, t.group(1).strip(),
+                                      "Glossário", page, [line]))
+                elif items and items[-1].block == block:
+                    items[-1].lines[-1] = _join(items[-1].lines[-1], line)
             continue
 
-        # Continuação do item anterior (quebra de página, legenda, nota, tabela).
-        if itens and itens[-1].bloco == bloco:
-            itens[-1].linhas.extend(linhas)
+        # Continuation of the previous item (page break, caption, note, table).
+        if items and items[-1].block == block:
+            items[-1].lines.extend(lines)
 
-    for item in itens:
-        texto = "\n".join(item.linhas)
-        item.alteracoes = [a.strip(" ()\n") for a in RE_ALTERACAO.findall(texto)]
-        item.linhas = RE_ALTERACAO.sub("", texto).split("\n")
-    return itens
+    for item in items:
+        text = "\n".join(item.lines)
+        item.amendments = [a.strip(" ()\n") for a in RE_AMENDMENT.findall(text)]
+        item.lines = RE_AMENDMENT.sub("", text).split("\n")
+    return items
 
 
-def main(normas: list[str]) -> None:
+def main(standards: list[str]) -> None:
     DATA_INTERIM.mkdir(parents=True, exist_ok=True)
-    for norma in normas:
-        itens = extrair(norma, DATA_RAW / f"{norma.lower()}.pdf")
-        destino = DATA_INTERIM / f"{norma.lower()}.jsonl"
-        with destino.open("w", encoding="utf-8") as f:
-            for item in itens:
-                registro = asdict(item) | {"ref": item.ref, "texto": "\n".join(item.linhas)}
-                del registro["linhas"]
-                f.write(json.dumps(registro, ensure_ascii=False) + "\n")
-        blocos = {}
-        for item in itens:
-            blocos[item.bloco] = blocos.get(item.bloco, 0) + 1
-        print(f"{norma}: {len(itens)} itens -> {destino.name} | " +
-              ", ".join(f"{b}={n}" for b, n in blocos.items()))
+    for standard in standards:
+        items = extract(standard, DATA_RAW / f"{standard.lower()}.pdf")
+        target = DATA_INTERIM / f"{standard.lower()}.jsonl"
+        with target.open("w", encoding="utf-8") as f:
+            for item in items:
+                row = asdict(item) | {"ref": item.ref, "text": "\n".join(item.lines)}
+                del row["lines"]
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        blocks: dict[str, int] = {}
+        for item in items:
+            blocks[item.block] = blocks.get(item.block, 0) + 1
+        print(f"{standard}: {len(items)} items -> {target.name} | " +
+              ", ".join(f"{b}={n}" for b, n in blocks.items()))
 
 
 if __name__ == "__main__":
