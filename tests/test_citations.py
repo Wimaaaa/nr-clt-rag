@@ -17,6 +17,7 @@ DISPLAY = {
     ("NR-12", "Anexo I:A.1.3"): "Anexo I, item A.1.3",   # lettered part of an annex
     ("NR-12", "Anexo I:B.2"): "Anexo I, item B.2",
     ("NR-12", "Anexo XII:Lista de verificação Nº 1"): "Anexo XII, Lista de verificação Nº 1",
+    ("NR-12", "Anexo XI:Quadro I"): "Anexo XI, Quadro I",
 }
 
 

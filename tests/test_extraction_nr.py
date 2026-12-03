@@ -101,14 +101,16 @@ def test_fixed_cases(x: dict[str, dict[str, dict]]):
     assert ("QUADRO I - Distância adicional C: Capacidade de Detecção mm: > 20 ≤ 30; "
             "Distância Adicional C mm: 130") in quadro
     assert sum(l.startswith("QUADRO I - Distância adicional C:") for l in quadro) == 5
-    xi = nr12["Anexo XI:17"]["text"].split("\n")
+    # A quadro no item refers to just before it is an item of its own.
+    xi = nr12["Anexo XI:Quadro I"]["text"].split("\n")
     assert ("Quadro I - Máquinas excluídas: Tipo de máquina: Pulverizadores autopropelidos; "
             "marcado com X em: Item 9 Estrutura de proteção na capotagem EPC") in xi
     # a row cut by the page break ("Adubadoras" / "autopropelidas e tracionadas")
     assert any(l.startswith("Quadro I - Máquinas excluídas: Tipo de máquina: Adubadoras "
                             "autopropelidas e tracionadas;") for l in xi)
     assert sum(l.startswith("Quadro II - Exclusões") and "Descrição da Exclusão" in l
-               for l in xi) == 11
+               for l in nr12["Anexo XI:Quadro II"]["text"].split("\n")) == 11
+    assert "Quadro" not in nr12["Anexo XI:17"]["text"]
     # The form at the end of Anexo XII is one item; its field numbers are not items.
     assert "Anexo XII:Lista de verificação Nº 1" in nr12
     for n in ("9", "13", "14", "16"):
@@ -135,7 +137,7 @@ def main() -> None:
         SNAPSHOTS.mkdir(exist_ok=True)
         for source, rows in x.items():
             (SNAPSHOTS / f"{source.lower()}.tsv").write_text(
-                "\n".join(snapshot_lines(rows)) + "\n", encoding="utf-8")
+                "\n".join(snapshot_lines(rows)) + "\n", encoding="utf-8", newline="\n")
         print("snapshots written:", ", ".join(f"{s} {len(r)}" for s, r in x.items()))
     test_fixed_cases(x)
     problems = [p for source, rows in x.items() for p in diff_snapshot(source, rows)]

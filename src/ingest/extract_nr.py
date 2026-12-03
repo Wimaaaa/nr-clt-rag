@@ -31,6 +31,8 @@ How the PDF text is laid out:
 - The NR-10 Anexo II table of radii comes out one cell per line; _table_rows rebuilds it as
   one self-describing line per voltage range. Tables under a "QUADRO I - ..." heading (NR-12
   Anexo I, Anexo XI) are read from PyMuPDF's table cells (_quadro_lines), one line per row.
+  A quadro stays in the item just before it when that item refers to it (Anexo I A.1.3);
+  otherwise it is an item of its own ("Anexo XI:Quadro I").
 - A lettered part of an annex ("A) ...", "B) ...", NR-12 Anexo I) restarts the numbering;
   its items are "Anexo I:A.1", "Anexo I:B.2.1".
 - A short subtitle may end with a period ("1.2.8. Máquinas carrossel."); a subtitle's
@@ -71,7 +73,7 @@ RE_FIGURE = re.compile(r"^Figura\s+\d+\s*[:.–-]")
 RE_PART = re.compile(r"^([A-Z])\)\s+(\S.*)$", re.S)
 # A form at the end of an annex: its numbered fields are not items (NR-12 Anexo XII).
 RE_FORM = re.compile(r"^Lista de verificação\b")
-RE_QUADRO = re.compile(r"^QUADRO\s+[IVX]+\s*[-–]", re.I)
+RE_QUADRO = re.compile(r"^QUADRO\s+([IVX]+)\s*[-–]", re.I)
 RE_CITED_NUMBER = re.compile(r"^\d+(?:\.\d+)+\.?\s+[a-zà-ú]")
 # A short subtitle may end with a period ("1.2.8. Máquinas carrossel.", NR-12 Anexo IX);
 # a requirement that short has a verb.
@@ -208,8 +210,9 @@ def _quadro_lines(page, lines: list, carry: "_Quadro | None"):
         if inside is None:
             for line in text.splitlines():
                 line = line.strip().translate(SYMBOLS)
-                if RE_QUADRO.match(line):
+                if RE_QUADRO.match(line):  # a paragraph of its own: it may start an item
                     title, carry = line.rstrip(" ."), None
+                    out.append("")
                 out.append(line)
             continue
         # the caption block may straddle the table's edge (Anexo I: "QUADRO I - Distância
@@ -218,7 +221,7 @@ def _quadro_lines(page, lines: list, carry: "_Quadro | None"):
             line = line.strip()
             if RE_QUADRO.match(line):
                 title, carry = line.rstrip(" ."), None
-                out.append(line)
+                out += ["", line]
         if id(inside) in done:
             continue
         done.add(id(inside))
@@ -410,6 +413,16 @@ def extract(standard: str, pdf_path) -> list[Item]:
                               list(lines)))
             form = True
             continue
+        # A quadro is part of the item just before it when that item refers to it (NR-12
+        # Anexo I A.1.3 "... a distância adicional C no quadro I"); otherwise it is an item
+        # of its own ("Anexo XI:Quadro I", after the annex's last item and its figures).
+        qm = RE_QUADRO.match(first)
+        if qm and items and items[-1].block == block:
+            name = f"Quadro {qm.group(1).upper()}"
+            if not re.search(rf"\b{name}\b", "\n".join(items[-1].lines), re.I):
+                items.append(Item(standard, block, block_title, name, section, page,
+                                  list(lines)))
+                continue
         pm = RE_PART.match(first)
         if block != BODY and not glossary and pm:
             part = f"{pm.group(1)}."

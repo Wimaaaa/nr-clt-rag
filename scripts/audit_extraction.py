@@ -570,7 +570,7 @@ def main() -> None:
     text = "\n".join(out)
     print(text)
     if a.save:
-        Path(a.save).write_text(text + "\n", encoding="utf-8")
+        Path(a.save).write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

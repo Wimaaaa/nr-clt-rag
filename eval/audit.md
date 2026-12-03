@@ -112,11 +112,11 @@ Anexo I: ok (pages [3, 4]).
 
 ## NR-12
 
-1040 items; body=217, Anexo I=11, Anexo II=3, Anexo III=32, Anexo IV=135, Anexo V=9, Anexo VI=73, Anexo VII=30, Anexo VIII=142, Anexo IX=65, Anexo X=95, Anexo XI=95, Anexo XII=133
+1042 items; body=217, Anexo I=11, Anexo II=3, Anexo III=32, Anexo IV=135, Anexo V=9, Anexo VI=73, Anexo VII=30, Anexo VIII=142, Anexo IX=65, Anexo X=95, Anexo XI=97, Anexo XII=133
 
 ### Coverage
 
-Body and annexes: 50963 of 51094 source words in some item (99.74%). Lost words classified as noise: front matter 98, annex marker or publication block 53, reordered (table rebuilt row by row) 56, definitions lead-in (section 'Definições') 7, figure caption in a definitions list 7. Inserted runs in rebuilt tables, numbers found on the source page: 19.
+Body and annexes: 50963 of 51094 source words in some item (99.74%). Lost words classified as noise: front matter 98, annex marker or publication block 53, reordered (table rebuilt row by row) 56, definitions lead-in (section 'Definições') 7, figure caption in a definitions list 7. Inserted runs in rebuilt tables, numbers found on the source page: 20.
 
 Lost text (in the source, in no item): none.
 
@@ -136,7 +136,7 @@ Item numbers at the start of a line inside an item (missed item?): none.
 
 ### Shape
 
-As printed in the source: no final punctuation 32, upper case 2, table row (rebuilt) 1, lower-case start 1.
+As printed in the source: no final punctuation 32, upper case 2, table row (rebuilt) 2, lower-case start 1.
 
 Items without final punctuation (cut sentence?): none.
 
@@ -167,7 +167,7 @@ Largest and smallest item per block (characters):
 - Anexo VIII: largest Anexo VIII:2.12 (1162), smallest Anexo VIII:3.1 (52: 'Proteção da área frontal de trabalho de guilhotinas:')
 - Anexo IX: largest Anexo IX:1.1 (3242), smallest Anexo IX:1.2.8.2 (82: 'O acesso à zona do molde deve ser impedido conforme o subite')
 - Anexo X: largest Anexo X:2.2 (2070), smallest Anexo X:31.3 (110: 'A zona de aplicação de tinta (rolos) está dispensada do aten')
-- Anexo XI: largest Anexo XI:17 (6287), smallest Anexo XI:15.17 (53: 'A direção não pode ser considerada manípulo de apoio.')
+- Anexo XI: largest Anexo XI:Quadro II (3162), smallest Anexo XI:15.17 (53: 'A direção não pode ser considerada manípulo de apoio.')
 - Anexo XII: largest Anexo XII:3.1 (2802), smallest Anexo XII:1:Comando (57: 'Comando: Sistema responsável pela execução de uma função.')
 
 ### Annex map
