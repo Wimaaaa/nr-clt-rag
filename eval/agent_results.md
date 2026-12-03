@@ -6,49 +6,50 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 
 ## Summary
 
-- In scope (37): retrieved 0.97, cited 0.97, refused 0, invalid citations 0.
-- Out of scope (5): refused 5.
-- Model calls per question: mean 1.1, max 2. Cost: USD 0.0054 in total, USD 0.0001 per question. Time per question: mean 2.7 s, max 5.1 s (42 questions, concurrent).
+- In scope (38): retrieved 0.97, cited 0.97, refused 0, invalid citations 0, forbidden content 0.
+- Out of scope (5): refused 4.
+- Model calls per question: mean 1.1, max 2. Cost: USD 0.0044 in total, USD 0.0001 per question. Time per question: mean 2.7 s, max 4.4 s (43 questions, concurrent).
 
-| question | kind | retrieved | cited | refused | invalid | calls | tools | USD |
-|---|---|---|---|---|---|---|---|---|
-| nr12-applicability | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-emergency-stop | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-sell-vacation | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-overtime-limit | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-drunkenness | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-section-12-6 | reference | yes | yes | no | 0 | 1 | 1 | 0.0002 |
-| clt-lunch-break | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-vacation-days | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-night-premium | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-notice-period | paraphrase | yes | yes | no | 0 | 2 | 2 | 0.0001 |
-| clt-salary-deduction | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-severance-deadline | vocabulary | yes | yes | no | 0 | 2 | 2 | 0.0006 |
-| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-probation | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-maternity-leave | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-pregnant-dismissal | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-unhealthy-premium | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-home-office | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-minor-night | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-art-468 | reference | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-59-paragraph-2 | reference | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-two-hand-control | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0002 |
-| nr12-machine-spacing | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-instruction-manual | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-training-before | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0000 |
-| nr12-chainsaw-training | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0000 |
-| nr12-ladder-width | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-who-maintains | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-guards | paraphrase | **no** | **no** | no | 0 | 1 | 1 | 0.0001 |
-| nr12-annex-viii-2-7 | reference | yes | yes | no | 0 | 2 | 2 | 0.0004 |
-| clt-ctps-online | paraphrase | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| clt-ctps-identifier | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0000 |
-| clt-admission-not-recorded | paraphrase | yes | yes | no | 0 | 2 | 2 | 0.0002 |
-| clt-typing-breaks | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-rotary-plate | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
-| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | 1 | 1 | 0.0001 |
+| question | kind | retrieved | cited | refused | invalid | forbidden | calls | tools | USD |
+|---|---|---|---|---|---|---|---|---|---|
+| nr12-applicability | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-emergency-stop | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-sell-vacation | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-overtime-limit | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-drunkenness | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-section-12-6 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-lunch-break | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-vacation-days | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-night-premium | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-notice-period | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0001 |
+| clt-salary-deduction | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-severance-deadline | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0001 |
+| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
+| clt-probation | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-maternity-leave | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-pregnant-dismissal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-unhealthy-premium | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-home-office | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-minor-night | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-art-468 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-59-paragraph-2 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-two-hand-control | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr12-machine-spacing | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-instruction-manual | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-training-before | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
+| nr12-chainsaw-training | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
+| nr12-ladder-width | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-who-maintains | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-guards | paraphrase | **no** | **no** | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-annex-viii-2-7 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-ctps-online | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-ctps-identifier | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-admission-not-recorded | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0002 |
+| clt-typing-breaks | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-rotary-plate | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-minimum-wage-value | absent | yes | yes | no | 0 | no | 1 | 1 | 0.0003 |
 
 | out of scope | refused | answer (start) |
 |---|---|---|
@@ -56,4 +57,4 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 | oos-income-tax | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
 | oos-nr06-welders | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
 | oos-nr10-grounding | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
-| oos-art-1000 | yes | Não encontrei base nos textos indexados (CLT, NR-12) para reproduzir o art. 1000 da CLT. A |
+| oos-art-1000 | **no** | Não encontrei o art. 1000 entre os dispositivos da CLT nos textos indexados; por isso, não |

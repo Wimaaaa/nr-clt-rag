@@ -1,17 +1,17 @@
-Full-text normalization: 0. 37 questions; 13 paraphrase, 4 reference, 20 vocabulary
+Full-text normalization: 0. 38 questions; 1 absent, 13 paraphrase, 4 reference, 20 vocabulary
 
-| strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall paraphrase | recall reference | recall vocabulary |
-|---|---|---|---|---|---|---|---|
-| structural | vector | 0.81 | 0.73 | 848 | 0.77 | 0.25 | 0.95 |
-| structural | fulltext | 0.43 | 0.33 | 1368 | 0.23 | 0.25 | 0.60 |
-| structural | hybrid-no-refs | 0.76 | 0.59 | 1158 | 0.62 | 0.00 | 1.00 |
-| structural | vector+refs | 0.89 | 0.83 | 847 | 0.77 | 1.00 | 0.95 |
-| structural | hybrid | 0.86 | 0.69 | 1140 | 0.62 | 1.00 | 1.00 |
-| fixed | vector | 0.81 | 0.68 | 1440 | 0.69 | 0.25 | 1.00 |
-| fixed | fulltext | 0.51 | 0.33 | 1467 | 0.31 | 0.00 | 0.75 |
-| fixed | hybrid-no-refs | 0.76 | 0.56 | 1449 | 0.77 | 0.00 | 0.90 |
-| fixed | vector+refs | 0.89 | 0.79 | 1429 | 0.69 | 1.00 | 1.00 |
-| fixed | hybrid | 0.86 | 0.66 | 1443 | 0.77 | 1.00 | 0.90 |
+| strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall absent | recall paraphrase | recall reference | recall vocabulary |
+|---|---|---|---|---|---|---|---|---|
+| structural | vector | 0.82 | 0.74 | 844 | 1.00 | 0.77 | 0.25 | 0.95 |
+| structural | fulltext | 0.42 | 0.33 | 1358 | 0.00 | 0.23 | 0.25 | 0.60 |
+| structural | hybrid-no-refs | 0.76 | 0.59 | 1146 | 1.00 | 0.62 | 0.00 | 1.00 |
+| structural | vector+refs | 0.89 | 0.84 | 842 | 1.00 | 0.77 | 1.00 | 0.95 |
+| structural | hybrid | 0.87 | 0.68 | 1128 | 1.00 | 0.62 | 1.00 | 1.00 |
+| fixed | vector | 0.82 | 0.68 | 1440 | 1.00 | 0.69 | 0.25 | 1.00 |
+| fixed | fulltext | 0.53 | 0.34 | 1467 | 1.00 | 0.31 | 0.00 | 0.75 |
+| fixed | hybrid-no-refs | 0.76 | 0.55 | 1449 | 1.00 | 0.77 | 0.00 | 0.90 |
+| fixed | vector+refs | 0.89 | 0.78 | 1429 | 1.00 | 0.69 | 1.00 | 1.00 |
+| fixed | hybrid | 0.87 | 0.66 | 1443 | 1.00 | 0.77 | 1.00 | 0.90 |
 
 Rank of the first hit per question (`-`: not in the top 10). Columns: s = structural, f = fixed; v = vector, ft = fulltext, hn = hybrid-no-refs, vr = vector+refs, h = hybrid.
 
@@ -54,3 +54,4 @@ Rank of the first hit per question (`-`: not in the top 10). Columns: s = struct
 | nr12-rotary-plate | vocabulary | 1 | 2 | 1 | 1 | 1 | 1 | 3 | 1 | 1 | 1 |
 | nr12-rigging-plan | vocabulary | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |
 | nr12-suspended-basket | vocabulary | 2 | 1 | 1 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| clt-minimum-wage-value | absent | 1 | 6 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 |

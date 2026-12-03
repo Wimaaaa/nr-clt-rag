@@ -20,7 +20,7 @@ inciso).
 | 2. NR-12 | extraction, structural and fixed chunking, load, vector search | 0003, 0004, 0005 | done |
 | 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
-| 5. Evaluation | `eval/questions.jsonl` (37), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
+| 5. Evaluation | `eval/questions.jsonl` (38), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
@@ -36,9 +36,11 @@ inciso).
   alínea/inciso is valid through its parent; an answer with no valid citation becomes the
   refusal.
 - Agent evaluation (`python -m src.eval.agent_run --save eval/agent_results.md`, about
-  USD 0.01 to 0.02 and 1 minute per run with luna): 37 questions + 5 out of scope
-  (`eval/out_of_scope.jsonl`). Retrieved 0.97, cited 0.97, 0 invalid citations, 5/5
-  refusals, 1.1 model calls per question; only miss `nr12-guards` (retrieval).
+  USD 0.01 to 0.02 and 1 minute per run with luna): 38 questions + 5 out of scope
+  (`eval/out_of_scope.jsonl`). Retrieved 0.97, cited 0.97, 0 invalid citations, 0 forbidden
+  content, 4/5 to 5/5 refusals, 1.1 model calls per question; only steady miss
+  `nr12-guards` (retrieval). An optional `forbid` regex per question marks content the answer
+  must not contain.
 - Default chat model is `gpt-6-luna` (ADR 0010, decided by the user on 2026-12-03): three
   full runs cited 0.95 / 0.97 / 0.97 against 0.95 / 0.95 for `gpt-5.4-mini`, 0 invalid
   citations and 5/5 refusals in all; without cache about USD 0.00035 per model call against
@@ -55,11 +57,11 @@ inciso).
 - Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-6-luna` (0.10 / 0.50 / 0.01)
   and `gpt-5.4-mini` (0.75 / 4.50 / 0.075) registered, both checked by the user on
   2026-12-03. USD 0.61 spent in total, almost all of it on this session's agent runs.
-- Evaluation (ADR 0008): `eval/questions.jsonl` has 37 questions (13 paraphrase, 20
-  vocabulary, 4 reference; 7 written by the user with rare terms), expected refs checked
+- Evaluation (ADR 0008): `eval/questions.jsonl` has 38 questions (13 paraphrase, 20
+  vocabulary, 4 reference, 1 absent; 8 written by the user), expected refs checked
   against the extracted text. `python -m src.eval.run --save eval/results.md` runs 10
   configurations in about a minute for one embedding call. Structural vector+refs: recall@5
-  0.89, MRR@10 0.83, 869 tokens; hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
+  0.89, MRR@10 0.84, 842 tokens (37 questions: 0.89 / 0.83 / 869); hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
   and tokens. `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
 - Default search is vector + exact-reference shortcut (ADR 0009): `DEFAULT_MODE = "vector"`
   in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
@@ -113,9 +115,32 @@ inciso).
 - Scores printed in vector mode are RRF scores over one list (1 / (60 + rank)), not cosine;
   no relevance threshold can be read from them.
 
+**Known limitations of the answers (to improve after the deadline; found by the user's
+tests on 2026-12-03):**
+- Values set outside the corpus are not answered. "qual é o salário mínimo atual": the CLT
+  defines the minimum wage (art. 76) and a formula (art. 81) but not its value, which a
+  federal law sets every year. The agent says the passages do not give it and cites art. 76.
+  That is correct, but not useful. Evaluated by `clt-minimum-wage-value` (kind `absent`, with
+  a `forbid` pattern: no value in reais).
+- Provisions in the official text that are superseded without express repeal are indexed
+  and quoted as written (ADR 0004 indexes the official text in force). "qual a multa por
+  pagar abaixo do mínimo?" gets art. 120's "cinquenta e dois mil cruzeiros", with a note that
+  the value is in cruzeiros. The same chapter still speaks of a regional minimum ("região,
+  zona ou subzona"), unified nationally by the 1988 Constitution. Nothing flags such
+  provisions.
+- Improvement options to weigh then: a web search tool, or the model's own knowledge, for
+  current values. Either way the answer must mark that part as outside the indexed text,
+  with its source and date, and keep the citation check for the rest. Flagging superseded
+  provisions (a metadata note, or a check for old currencies) would warn the model and the
+  reader.
+- The out-of-scope metric matches the fixed refusal text. A correct refusal in other words
+  ("Não encontrei o art. 1000 entre os dispositivos da CLT...") counts as not refused; this
+  happened once with `gpt-6-luna`.
+
 **Next:**
 1. Phase 8 (publication) before phase 6: README with diagram (the agent graph and the
-   ingestion pipeline), the metrics of ADR 0009 and 0010, limitations, and an example
+   ingestion pipeline), the metrics of ADR 0009 and 0010, limitations (including the
+   answer limitations above), and an example
    answer; then make the repository public. The deadline's cut order drops NR-10/NR-11 first.
 2. Phase 6 if time remains: `extract_nr NR-10 NR-11`, inspect (counts per block, largest
    and smallest items, a definitions list like Anexo XII's), chunk, load. The refusal and
