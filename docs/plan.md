@@ -49,11 +49,12 @@ inciso).
   configuration by design, cited by the agent.
 - Comparison with NotebookLM (user's test, 2026-12-03, same NR PDFs and the CLT): on "regras
   de segurança para uma máquina prato rotativo" it gave the emergency-stop exemption, which
-  our agent missed before the annex fix; on "multa por pagar abaixo do mínimo" it said "50 a
-  2.000 cruzeiros". That wording is not in the Planalto HTML; art. 120 in force says
-  "cinquenta e dois mil cruzeiros", and similar figures appear only in struck-out text of
-  other articles (art. 51), which ADR 0004 removes. Material for the README: NotebookLM as a
-  baseline, long context against RAG.
+  our agent missed before the annex fix. On "multa por pagar abaixo do mínimo" (CLT loaded
+  from the Planalto link) it cited the right passage, art. 120 in force ("cinquenta e dois
+  mil cruzeiros"), but wrote "50 a 2.000 cruzeiros": it read "cinquenta e dois mil" as
+  "cinquenta a dois mil". Its source view keeps the four versions of art. 120, struck ones
+  marked `~~`. A correct citation with a wrong claim, the same limit our citation check has.
+  Material for the README: NotebookLM as a baseline, long context against RAG.
 - Default chat model is `gpt-6-luna` (ADR 0010, decided by the user on 2026-12-03): three
   full runs cited 0.95 / 0.97 / 0.97 against 0.95 / 0.95 for `gpt-5.4-mini`, 0 invalid
   citations and 5/5 refusals in all; without cache about USD 0.00035 per model call against
