@@ -12,7 +12,8 @@ was retrieved: chunks stop at item/parágrafo, so the parent is what was verifie
 import re
 
 RE_CITATION = re.compile(r"\[((?:CLT|NR-\d{2})),\s*([^\[\]]+?)\]")
-RE_NUMBER = re.compile(r"^\d+(?:\.\d+)*$")
+# "A.1.3": item of a lettered part of an annex (NR-12 Anexo I, parts A and B)
+RE_NUMBER = re.compile(r"^(?:[A-Z]\.)?\d+(?:\.\d+)*$")
 # ", a)", ", alínea f", ', alínea "f"', ", inciso IV", ", IV" at the end of a citation
 RE_BELOW = re.compile(r",\s*(?:al[íi]nea\s*[\"“]?[a-z][\"”]?|[a-z]\)?|(?:inciso\s*)?[IVXL]+)\]$")
 
@@ -35,7 +36,7 @@ def to_ref(text: str) -> str:
 
     Text that is not in display format comes back unchanged.
     """
-    m = re.match(r"^(Anexo [IVXL]+), item (\d+(?:\.\d+)*)(?:, (.+))?$", text)
+    m = re.match(r"^(Anexo [IVXL]+), item ((?:[A-Z]\.)?\d+(?:\.\d+)*)(?:, (.+))?$", text)
     if m:
         return f"{m[1]}:{m[2]}" + (f":{m[3]}" if m[3] else "")
     m = re.match(r"^(Anexo [IVXL]+|Glossário), (.+)$", text)  # glossary term (NR-10 body)

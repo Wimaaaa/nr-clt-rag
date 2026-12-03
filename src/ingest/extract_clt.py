@@ -52,6 +52,7 @@ RE_ANNOTATION = re.compile(
 # "(Redação dada ..., com vigência suspensa pelo ...)" loses it when only its first link is struck.
 RE_LOOSE_ANNOTATION = re.compile(
     r"[\s,]*\(?((?:com vigência suspensa|Redação restabelecida)\b[^()]*)\)?", re.I)
+RE_BARE_REPEAL = re.compile(r"[\s.\-–]*(?:Revogad[oa]|Vetad[oa]|VETAD[OA])[\s.]*", re.I)
 # Inciso ("IV -") or alínea ("b)") opening a block.
 RE_ITEM = re.compile(r"^(?:[IVXLC]+\s*[-–]|[a-z]\))")
 # Block markers inserted in the tree; text between an end and the next start is orphan text.
@@ -71,7 +72,9 @@ def _clean(text: str) -> tuple[str, list[str]]:
     annotations += [a.strip(" ,.()") for a in RE_LOOSE_ANNOTATION.findall(text)]
     text = RE_LOOSE_ANNOTATION.sub("", text)
     text = re.sub(r"\(\s*\)", "", text)
-    return re.sub(r"\s+", " ", text).strip(), annotations
+    text = re.sub(r"\s+", " ", text).strip()
+    # a comma left after the annotation it followed: "... serviços. (Redação dada ...) ,"
+    return re.sub(r"(?<=[.;:])\s+,$", "", text), annotations
 
 
 def _paragraph_suffix(rest: str, base_seen: bool) -> tuple[str, str]:
@@ -103,13 +106,16 @@ def _ends_sentence(text: str) -> bool:
     return re.search(r"[.;:]$", RE_ANNOTATION.sub("", text).strip()) is not None
 
 
-def _html_blocks() -> list[str]:
+def _html_blocks(keep_struck: bool = False) -> list[str]:
+    """Text blocks of the HTML, up to the annexed tables. keep_struck=True keeps the repealed
+    wording (used only to tell a repealed quote from an invented one, src/eval/external.py)."""
     html = (DATA_RAW / "clt.htm").read_bytes().decode("cp1252")
     soup = BeautifulSoup(html, "lxml")
     # Repealed text is struck through in two ways: <strike> tag or CSS line-through.
-    for struck in soup.find_all(["strike", "s", "del"]):
+    for struck in soup.find_all(["strike", "s", "del"]) if not keep_struck else []:
         struck.decompose()
-    for struck in soup.find_all(style=lambda s: s and "line-through" in s.replace(" ", "")):
+    for struck in (soup.find_all(style=lambda s: s and "line-through" in s.replace(" ", ""))
+                   if not keep_struck else []):
         struck.decompose()
     # Red stamps outside the strike. "Vigência encerrada" marks a lapsed provisional measure
     # whose wording is already struck: it becomes a marker, so that an unstruck heading of a
@@ -266,6 +272,9 @@ def extract() -> list[dict]:
             # "Parágrafo único. (Revogado)" leaves only its label; the caput stays for _repealed
             label = re.match(r"^(Parágrafo único\.|§ [\dº\-A-Z]+)", p["text"])
             if j > 0 and label and not re.search(r"[^\W\d_]{3}", p["text"][label.end():]):
+                continue
+            # "§ 2º Revogado." with no parentheses is not an annotation (art. 432, art. 433)
+            if j > 0 and label and RE_BARE_REPEAL.fullmatch(p["text"][label.end():]):
                 continue
             if (p["ref"], p["text"]) not in seen:
                 seen.add((p["ref"], p["text"]))

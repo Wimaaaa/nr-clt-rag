@@ -14,6 +14,9 @@ DISPLAY = {
     ("NR-10", "Anexo II"): "Anexo II",                  # annex with no numbered items
     ("NR-10", "Anexo III:1"): "Anexo III, item 1",
     ("NR-11", "Anexo I:3.1.1.1.1.1"): "Anexo I, item 3.1.1.1.1.1",
+    ("NR-12", "Anexo I:A.1.3"): "Anexo I, item A.1.3",   # lettered part of an annex
+    ("NR-12", "Anexo I:B.2"): "Anexo I, item B.2",
+    ("NR-12", "Anexo XII:Lista de verificação Nº 1"): "Anexo XII, Lista de verificação Nº 1",
 }
 
 
