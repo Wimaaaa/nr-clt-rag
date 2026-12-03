@@ -6,67 +6,67 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 
 ## Summary
 
-- In scope (55): retrieved 0.98, cited 0.98, refused 0, invalid citations 0, forbidden content 0.
+- In scope (55): retrieved 0.98, cited 0.98, refused 0, invalid citations 1, forbidden content 0.
 - Out of scope (5): refused 5.
-- Model calls per question: mean 1.1, max 2. Cost: USD 0.0096 in total, USD 0.0002 per question. Time per question: mean 2.9 s, max 6.1 s (60 questions, concurrent).
+- Model calls per question: mean 1.1, max 2. Cost: USD 0.0245 in total, USD 0.0004 per question. Time per question: mean 2.9 s, max 5.5 s (60 questions, concurrent).
 
 | question | kind | retrieved | cited | refused | invalid | forbidden | calls | tools | USD |
 |---|---|---|---|---|---|---|---|---|---|
-| nr12-applicability | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-emergency-stop | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0004 |
+| nr12-applicability | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr12-emergency-stop | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0006 |
 | clt-sell-vacation | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| clt-overtime-limit | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-drunkenness | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-section-12-6 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
-| clt-lunch-break | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-vacation-days | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-night-premium | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-notice-period | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-salary-deduction | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-severance-deadline | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0001 |
-| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0006 |
-| clt-probation | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-maternity-leave | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-pregnant-dismissal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-unhealthy-premium | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-home-office | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-minor-night | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-art-468 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-59-paragraph-2 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-two-hand-control | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| clt-overtime-limit | vocabulary | yes | yes | no | 1 | - | 1 | 1 | 0.0005 |
+| clt-drunkenness | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-section-12-6 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-lunch-break | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| clt-vacation-days | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-night-premium | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-notice-period | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-salary-deduction | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-severance-deadline | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| clt-probation | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-maternity-leave | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-pregnant-dismissal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-unhealthy-premium | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-home-office | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-minor-night | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| clt-art-468 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-59-paragraph-2 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-two-hand-control | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0007 |
 | nr12-machine-spacing | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| nr12-instruction-manual | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-training-before | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-chainsaw-training | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
-| nr12-ladder-width | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
-| nr12-who-maintains | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-instruction-manual | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr12-training-before | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-chainsaw-training | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr12-ladder-width | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0007 |
+| nr12-who-maintains | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 | nr12-guards | paraphrase | **no** | **no** | no | 0 | - | 1 | 1 | 0.0005 |
 | nr12-annex-viii-2-7 | reference | yes | yes | no | 0 | - | 2 | 2 | 0.0009 |
-| clt-ctps-online | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-ctps-identifier | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| clt-admission-not-recorded | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0002 |
-| clt-typing-breaks | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-rotary-plate | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
-| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr12-rotary-plate-emergency-stop | annex-general | yes | yes | no | 0 | - | 2 | 2 | 0.0002 |
-| clt-minimum-wage-value | absent | yes | yes | no | 0 | no | 1 | 1 | 0.0001 |
-| nr10-grounding | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr10-risk-zone-radius | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr10-basic-course-hours | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
-| nr10-refresher | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| clt-ctps-online | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-ctps-identifier | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-admission-not-recorded | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0008 |
+| clt-typing-breaks | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr12-rotary-plate | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-rotary-plate-emergency-stop | annex-general | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-minimum-wage-value | absent | yes | yes | no | 0 | no | 1 | 1 | 0.0003 |
+| nr10-grounding | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-risk-zone-radius | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-basic-course-hours | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-refresher | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 | nr10-jewelry | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
-| nr10-electrical-records | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
-| nr10-high-voltage-alone | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr10-extra-low-voltage | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr10-item-10-6-1 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr10-annex-ii | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr11-forklift-card | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr11-sack-distance | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0000 |
-| nr11-ramp-max-slope | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr11-trestle-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr11-slab-training-renewal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
-| nr11-sack-pile-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr10-electrical-records | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-high-voltage-alone | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr10-extra-low-voltage | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr10-item-10-6-1 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-annex-ii | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr11-forklift-card | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr11-sack-distance | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr11-ramp-max-slope | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr11-trestle-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr11-slab-training-renewal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr11-sack-pile-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 
 | out of scope | refused | answer (start) |
 |---|---|---|

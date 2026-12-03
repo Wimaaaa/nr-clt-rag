@@ -70,7 +70,7 @@ alternatives:
 
 | retrieved | cited | invalid citations | out of scope refused | model calls / question | USD / question | s / question |
 |---|---|---|---|---|---|---|
-| 0.98 | 0.98 | 0 | 5 / 5 | 1.1 | 0.0002 | 2.9 |
+| 0.98 | 0.98 | 1 | 5 / 5 | 1.1 | 0.0004 | 2.9 |
 
 *Retrieved*: an expected provision was among the passages the agent read. *Cited*: an
 expected provision is among the answer's valid citations. Out-of-scope refusals are matched
@@ -92,6 +92,32 @@ What these numbers say and do not say:
 - The 16 NR-10 and NR-11 questions were written after reading the extracted text, and all hit
   in the top 5; questions written by someone who has not read it are harder (several of the
   user's 9 CLT and NR-12 questions exposed real misses).
+
+**External answer key.** 181 questions plus 15 out-of-scope ones, written by ChatGPT from
+the raw PDFs and HTML ([prompt](eval/external/PROMPT.md)). Each question carries a literal
+quote from the source. Before anything runs, the quote is looked up in the extracted items:
+all 181 were found under the provision the writer named, with no text lost by extraction.
+An LLM judge compares the agent's answer with the writer's answer
+([`eval/external_results.md`](eval/external_results.md)):
+
+| recall@5 | retrieved | cited | correct | partial | wrong | refused | out of scope refused |
+|---|---|---|---|---|---|---|---|
+| 0.96 | 0.99 | 0.98 | 171 | 8 | 0 | 2 | 12 / 15 |
+
+The partial answers omit a condition or an exception from the provision; two of the three
+out-of-scope misses are refusals in other words. This key found the bug in the next
+paragraph.
+
+**The vector index was lying to the evaluation**
+([ADR 0013](docs/adr/0013-exact-vector-search.md)). The first external run had 5 wrong
+answers, 4 of them NR-11 questions whose expected chunk the retrieval evaluation ranked
+first. After the NR-10, NR-11 and CLT loads the planner had started using the approximate
+HNSW index. The agent, with one or two searches per connection, got the index. The
+evaluation, with hundreds of searches on one connection, got prepared statements, whose
+generic plan cannot use a partial index and scans every row: exact search. The index lost
+the expected chunk from the top 10 for 11 of 236 questions (4 after a `REINDEX`). The index
+is gone: an exact scan of about 2200 vectors takes 15 ms, and the evaluation now measures
+what the agent gets. Wrong answers went from 5 to 0.
 
 ## How it works
 
@@ -152,8 +178,8 @@ flowchart LR
    12.6", "Anexo VIII, item 2.7") are parsed by regex and the matching chunks are pinned first.
    Embeddings are poor at telling "art. 59" from "art. 58"; this takes reference questions
    from 0.25 to 1.00 recall.
-2. **Vector search** over the structural chunks: cosine distance, partial HNSW index per
-   strategy ([ADR 0005](docs/adr/0005-vector-index.md)).
+2. **Vector search** over the structural chunks: cosine distance, exact scan with no vector
+   index ([ADR 0013](docs/adr/0013-exact-vector-search.md)).
 3. Full-text (`pt_unaccent` config, stopwords dropped before `unaccent`) and RRF fusion
    (k = 60) remain behind `--mode hybrid|fulltext` for comparison.
 
@@ -192,7 +218,10 @@ graph in `src/agent/graph.py`.
 ## Limitations
 
 - **The citation check proves a label was retrieved, not that the passage supports the
-  sentence.** A correct citation with a wrong claim passes.
+  sentence.** A correct citation with a wrong claim passes. Asked which OSHA rule covers
+  lockout in the United States, the agent named 29 CFR 1910.147 from its own knowledge, said
+  it was outside the sources, and cited NR-12 item 12.11.3 for the Brazilian rule: one valid
+  citation, so the check let it through.
 - **Values set outside the corpus are not answered.** "Qual é o salário mínimo atual?": the
   CLT defines the minimum wage (art. 76) but a federal law sets its value each year. The
   agent says so and cites art. 76 — correct, not useful.

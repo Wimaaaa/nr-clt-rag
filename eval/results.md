@@ -2,7 +2,7 @@ Full-text normalization: 0. 55 questions; 1 absent, 1 annex-general, 19 paraphra
 
 | strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall absent | recall annex-general | recall paraphrase | recall reference | recall vocabulary |
 |---|---|---|---|---|---|---|---|---|---|
-| structural | vector | 0.82 | 0.73 | 752 | 1.00 | 0.00 | 0.84 | 0.17 | 0.96 |
+| structural | vector | 0.82 | 0.73 | 754 | 1.00 | 0.00 | 0.84 | 0.17 | 0.96 |
 | structural | fulltext | 0.44 | 0.33 | 1341 | 0.00 | 0.00 | 0.21 | 0.17 | 0.68 |
 | structural | hybrid-no-refs | 0.80 | 0.62 | 1045 | 1.00 | 0.00 | 0.74 | 0.17 | 1.00 |
 | structural | vector+refs | 0.91 | 0.83 | 764 | 1.00 | 0.00 | 0.84 | 1.00 | 0.96 |

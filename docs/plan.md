@@ -24,7 +24,7 @@ inciso).
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load, 16 evaluation questions | 0003, 0004, 0011 | done |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | README done; repository still private |
-| 9. Extraction audit and external answer key | audit every extracted item against its source; external question set checked by literal quotes | 0004, 0008, 0011, 0012 | part A done; part B code done, waiting on the user's batches |
+| 9. Extraction audit and external answer key | audit every extracted item against its source; external question set checked by literal quotes | 0004, 0008, 0011, 0012, 0013 | done |
 
 ## Phase 9: extraction audit and external answer key
 
@@ -53,7 +53,29 @@ the NR-12 diff). Extraction errors do not raise; they show up as worse answers.
   section hash) shown as a diff, fixed cases for the bugs of phases 6 and 9.
 - Reloaded NR-10, NR-12 and the CLT; both evaluations rerun (figures in the state below).
 
-**Part B (code done, `src/eval/external.py`; waiting on the user's batches).**
+**Part B (done; ADR 0013 came out of it).**
+- The user's batches in `eval/external/*.jsonl`, written by ChatGPT from `data/raw/` with
+  `eval/external/PROMPT.md`: 197 objects, 181 in scope, 15 out of scope, 1 note. Quote
+  check: all 181 found under the location the writer named (178 in order, 3 NR-10 table
+  quotes in any order); no extraction loss, nothing invented, no bad question.
+- First run: 168 correct, 5 partial, 5 wrong, 3 refused; 4 of the wrong ones on NR-11
+  Anexo I, with the expected chunk ranked first by the retrieval evaluation but never seen
+  by the agent. Cause: the planner had started using the partial HNSW index (2223
+  structural rows). The agent got it; the evaluation, after five executions per
+  connection, got psycopg's prepared statement, whose generic plan cannot use a partial
+  index, so it scanned every row: exact. HNSW lost the expected chunk from the top 10 for
+  11 of 236 questions (4 after `REINDEX`; the index had bloated from 17 to 28 MB over
+  reloads). Fixed by dropping the HNSW indexes (ADR 0013, migration 005): exact search,
+  about 15 ms, deterministic.
+- Run after the fix (`eval/external_results.md`): recall@5 0.96, retrieved 0.99, cited 0.98,
+  2 invalid citations; judge 171 correct, 8 partial, 0 wrong, 2 refused (`nr12-annex-a-10`,
+  "letras B e E" of Anexo III, and `nr12-annex-b-08`, Anexo VIII 2.1.3: retrieval). Partial
+  answers omit a condition or exception of the provision. Out of scope 12/15: `oos-10` and
+  `oos-15` refuse in other words; `oos-13` (OSHA lockout rule) answered 29 CFR 1910.147
+  from the model's own knowledge, said so, and cited NR-12 12.11.3, passing the citation
+  check. About USD 0.04 per run (agent 0.03, judge 0.01), 6 minutes.
+
+Code:
 - `python -m src.eval.external check` (no model): every quote matched against the items, in
   order, at least 85% of its words; classes found / found-elsewhere / not-found, the last
   split by a raw-text search into extraction loss, revoked and invented. Table quotes in the
@@ -67,15 +89,11 @@ the NR-12 diff). Extraction errors do not raise; they show up as worse answers.
   (6 objects: an invented quote, a wrong location, an out-of-scope question) for about
   USD 0.003 per run. `src.eval.run` and `src.eval.agent_run` take `--questions` (and
   `--out-of-scope`).
-- Batches present (not committed; the user's): `nr10`, `nr12-body`, `nr12-annex-a`,
-  `nr12-annex-b`; `nr11.jsonl` is empty. Check today: 122 objects, 121 pass, 1 note (NR-10
-  has no Anexo I); 118 quotes found in order, 3 NR-10 table quotes found in any order; none
-  invented, no extraction loss.
 
-**Budget:** under USD 0.30 for the phase. Spent so far about USD 0.06 (reloads, two
-evaluation runs, sample runs).
+**Budget:** under USD 0.30 for the phase; spent about USD 0.21 (reloads, evaluation runs,
+two external runs). Ledger total about USD 0.89.
 
-## State on 2026-12-03, end of phase 9 part A
+## State on 2026-12-04, end of phase 9
 
 **Verified:**
 - README for publication (`README.md`): three real answers (férias, prato rotativo, zona de
@@ -105,13 +123,15 @@ evaluation runs, sample runs).
 - Evaluation: 55 questions (16 new on NR-10/NR-11: tables, glossary, curricula, revoked-free
   text, references to an annex without items). Default search recall@5 0.91, MRR@10 0.83,
   764 tokens; the 39 earlier questions unchanged at 0.87 / 0.82. Agent: retrieved 0.98,
-  cited 0.98, 0 invalid citations, 1.1 calls, USD 0.0002 and 2.9 s per question; out of
-  scope 5/5 (run after the phase 9 reload; the same figures as before it).
+  cited 0.98, 1 invalid citation (`clt-overtime-limit`, one run), 1.1 calls, USD 0.0004 and
+  2.9 s per question; out of scope 5/5 (run after ADR 0013). Retrieval figures unchanged by
+  ADR 0013: the evaluation was already measuring exact search.
   `oos-nr10-grounding` moved into the answer key as `nr10-grounding`; new out-of-scope
   question `oos-nr35-height`.
 - Run-to-run variation: the first retrieval evaluation right after a reload gave 0.85 / 0.81
   on the 39 earlier questions; four later runs gave 0.87 / 0.82, with top-5 tokens moving
-  834 to 840. A one-question difference between two runs is not a signal.
+  834 to 840. Likely cause: the HNSW index used by the first queries on a connection
+  (ADR 0013). Vector search is exact and deterministic now; the agent still varies.
 - Agent (ADR 0010): `python -m src.agent.graph ["pergunta"] [--trace]`. LangGraph graph
   retrieve -> model <-> tools -> finish; `gpt-6-luna` via the Responses API, low reasoning
   effort. First search with the literal question, k = 10; tools `SearchPassages` (k = 5) and
@@ -164,7 +184,7 @@ evaluation runs, sample runs).
   in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
   comparison; `search()` accepts a precomputed `vector` and `ft_norm`.
 - Supabase: Postgres 17.12, pgvector 0.8.2, unaccent; tables `sources`, `chunks`,
-  `model_usage`. Migrations 001 to 004 applied (003: text search config `pt_unaccent`; 004:
+  `model_usage`. Migrations 001 to 005 applied (005: HNSW indexes dropped, ADR 0013) (003: text search config `pt_unaccent`; 004:
   stopwords dropped before `unaccent`; `tsv` and its GIN index recreated each time).
 - Hybrid mode (`--mode hybrid`, ADR 0007): full-text with OR between lexemes + vector, top
   20 of each fused by RRF k = 60. In every mode, references named in the question are
@@ -241,10 +261,10 @@ tests on 2026-12-03):**
 **Next:**
 1. Finish phase 8 (user): read the README as rendered on GitHub (Mermaid diagrams), choose a
    license, push (`main` is many commits ahead of `origin`), make the repository public.
-2. Phase 9 part B: the user finishes the ChatGPT batches (`nr11.jsonl` is empty; CLT
-   batches missing), then `python -m src.eval.external run`, read the bad questions and the
-   extraction losses, fix real losses in the extractor (part A rules), and add the external
-   figures to the README beside the curated ones (kept apart, not merged).
+2. Answers that mix the model's own knowledge with a valid citation (`oos-13`): tell the
+   prompt to refuse anything the passages do not say, or have the judge-style check run on
+   answers, not only on citations. Partial answers (8 in the external run) mostly omit a
+   condition or an exception; read them before changing the prompt.
 3. `data/sources.json` gives NR-10 `valid_until` 2027-05-31: find the text that replaces it
    and plan its load before that date.
 4. Out-of-scope metric: count a refusal in other words (for example, no valid citation and
@@ -286,9 +306,11 @@ tests on 2026-12-03):**
   after one that ended inside a table; a quadro that the previous item does not mention is
   its own item. A new PDF with tables drawn differently needs the audit's flattened-table
   check.
-- The first evaluation after a reload can differ by one question (vector index rebuild);
-  rerun before calling a regression. `--only` embeds one question alone and can rank
-  differently from the batch run.
+- Do not add an approximate vector index back without measuring it on a connection that
+  does not prepare statements (`prepare_threshold=None`): psycopg prepares after five
+  executions, and a generic plan cannot use a partial index, so a batch evaluation silently
+  measures exact search while the agent gets the index (ADR 0013). Run
+  `eval/external` and the curated evaluation after any search change.
 
 **NR diagnostic:** replaced by `python -m tests.test_extraction_nr` (snapshot diff per
 NR and fixed cases) and `python -m scripts.audit_extraction` (expected: no suspect listed).
@@ -316,9 +338,8 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` 6.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. The ChatGPT batches are in
-eval/external/; finish phase 9 part B (state in the plan): run
-python -m src.eval.external run, go through the bad questions and extraction losses, then
-add the external figures to the README. Explain the decisions as you go, in Portuguese; I
-want to learn chunking and search hands-on.
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. Work on Next item 2: answers that mix
+the model's own knowledge with a valid citation, and the partial answers in
+eval/external_results.md. Rerun both agent evaluations after each prompt change. Explain
+the decisions as you go, in Portuguese; I want to learn chunking and search hands-on.
 ```
