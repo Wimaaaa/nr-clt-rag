@@ -13,12 +13,14 @@ Out-of-scope questions should end in the refusal. Each question costs one agent 
 """
 import argparse
 import json
+import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
 from src.agent.citations import label
-from src.agent.graph import Answer, ask
+from src.agent.graph import Answer, ask, chat_model
 
 QUESTIONS = Path("eval/questions.jsonl")
 OUT_OF_SCOPE = Path("eval/out_of_scope.jsonl")
@@ -30,7 +32,9 @@ def _load(path: Path, only: list[str] | None) -> list[dict]:
 
 
 def _run(q: dict) -> tuple[dict, Answer]:
+    start = time.perf_counter()
     answer, _ = ask(q["question"])
+    answer.seconds = time.perf_counter() - start
     return q, answer
 
 
@@ -74,7 +78,10 @@ def report(in_scope: list[tuple[dict, Answer]], out_scope: list[tuple[dict, Answ
         summary += [f"- Out of scope ({len(out_scope)}): refused {oos_ok}."]
     summary += [f"- Model calls per question: mean {sum(a.steps for a in every) / len(every):.1f}, "
                 f"max {max(a.steps for a in every)}. Cost: USD {cost:.4f} in total, "
-                f"USD {cost / len(every):.4f} per question.", ""]
+                f"USD {cost / len(every):.4f} per question. Time per question: mean "
+                f"{sum(a.seconds for a in every) / len(every):.1f} s, "
+                f"max {max(a.seconds for a in every):.1f} s ({len(every)} questions, "
+                f"concurrent).", ""]
     return "\n".join(lines[:4] + summary + lines[4:])
 
 
@@ -83,11 +90,20 @@ def main() -> None:
     p.add_argument("--only", nargs="*")
     p.add_argument("--save")
     p.add_argument("--workers", type=int, default=4)
+    # .env wins over the shell environment (config.py), so a model comparison needs a flag
+    p.add_argument("--model", help="chat model, instead of CHAT_MODEL")
+    p.add_argument("--effort", help="reasoning effort, instead of AGENT_REASONING_EFFORT")
     a = p.parse_args()
+    if a.model:
+        os.environ["CHAT_MODEL"] = a.model
+    if a.effort:
+        os.environ["AGENT_REASONING_EFFORT"] = a.effort
     in_q, out_q = _load(QUESTIONS, a.only), _load(OUT_OF_SCOPE, a.only)
     with ThreadPoolExecutor(a.workers) as pool:  # each run opens its own connection
         results = list(pool.map(_run, in_q + out_q))
     text = report(results[:len(in_q)], results[len(in_q):])
+    text = text.replace("\n\n## Summary", f"\n\nModel: `{chat_model()}`, reasoning effort "
+                        f"`{os.environ.get('AGENT_REASONING_EFFORT', 'low')}`.\n\n## Summary", 1)
     print(text)
     if a.save:
         Path(a.save).write_text(text, encoding="utf-8")

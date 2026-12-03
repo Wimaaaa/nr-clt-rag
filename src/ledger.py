@@ -18,6 +18,7 @@ PRICES_PER_MILLION: dict[str, tuple[Decimal, Decimal, Decimal]] = {
     "text-embedding-3-small": (Decimal("0.02"), Decimal("0"), Decimal("0.02")),
     # checked by the user on the OpenAI pricing page on 2026-12-03
     "gpt-5.4-mini": (Decimal("0.75"), Decimal("4.50"), Decimal("0.075")),
+    "gpt-6-luna": (Decimal("0.10"), Decimal("0.50"), Decimal("0.01")),
 }
 
 

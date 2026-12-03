@@ -39,6 +39,13 @@ inciso).
   USD 0.12 and 2 minutes per run): 37 questions + 5 out of scope (`eval/out_of_scope.jsonl`).
   Retrieved 0.95, cited 0.95, 0 invalid citations, 5/5 refusals, 1.0 model call and
   USD 0.0029 per question, about 4 s each.
+- `gpt-6-luna` compared with `gpt-5.4-mini` (`agent_run --model`, two full runs each):
+  cited 0.95 / 0.97 against 0.95 / 0.95, 0 invalid citations and 5/5 refusals in all four;
+  without cache, about USD 0.00035 per model call against USD 0.0023; latency similar
+  (about 2.7 s per question, concurrent). Side by side on 7 questions, its answers checked
+  against the text were faithful and shorter; it got the art. 29-A fine in both runs. Report:
+  `eval/agent_results-gpt-6-luna.md`. Default still `gpt-5.4-mini` (ADR 0010) pending the
+  user's decision.
 - NR-12 Anexo XII item 1 split into 38 definitions (`Anexo XII:1:<term>`, section
   "Definições"; bullets kept with their term, a page-wrapped line rejoined, the "Figura 1"
   caption dropped). 1051 items; 1021 structural and 395 fixed chunks loaded. Default search

@@ -86,6 +86,7 @@ class Answer:
     retrieved: set[str] = field(default_factory=set)
     run_id: str = ""
     cost_usd: Decimal = Decimal(0)
+    seconds: float = 0.0
 
 
 def chat_model() -> str:
