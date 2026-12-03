@@ -19,10 +19,11 @@ estruturais.
 
     START -> retrieve -> model --(chamadas de ferramenta)--> tools -> model ... --(resposta)--> finish -> END
 
-- **Modelo:** `gpt-5.4-mini` (`CHAT_MODEL`), pela Responses API, com esforço de raciocínio
-  baixo (`AGENT_REASONING_EFFORT`). Na Chat Completions, este modelo recusa ferramentas
-  junto com raciocínio. Preço registrado no ledger, com entrada em cache
-  (US$ 0,75 / 4,50 / 0,075 por milhão de tokens).
+- **Modelo:** `gpt-6-luna` (`CHAT_MODEL`), pela Responses API, com esforço de raciocínio
+  baixo (`AGENT_REASONING_EFFORT`). Preço registrado no ledger, com entrada em cache
+  (US$ 0,10 / 0,50 / 0,01 por milhão de tokens). O grafo foi construído e ajustado com o
+  `gpt-5.4-mini`, que na Chat Completions recusa ferramentas junto com raciocínio; a troca
+  está medida abaixo.
 - **retrieve:** a pergunta literal do usuário vai para `search()` (vetor + atalho, ADR 0009)
   com k = 10 antes de o modelo agir. O resultado chega ao modelo como uma busca que ele já
   fez.
@@ -67,6 +68,10 @@ estruturais.
   sincronizada.
 - **Esforço de raciocínio médio:** também não seguiu o "Citado por" na pergunta de dois
   saltos (0 de 3), a um custo maior.
+- **Manter o `gpt-5.4-mini`:** a mesma taxa de citação a cerca de 6,5 vezes o custo por
+  chamada (tabela abaixo). Lado a lado em 7 perguntas, ele citou uma vez o art. 59 para uma
+  afirmação sobre motoristas profissionais que o art. 59 não faz; o `gpt-6-luna` citou o
+  art. 61, § 2º na afirmação equivalente.
 
 ## Consequências
 
@@ -80,19 +85,32 @@ esperado está entre as citações válidas da resposta.
 | modelo faz a primeira busca | 0,95 | 0,95 | 2 | 5 / 5 | 2,0 | 0,0028 |
 | busca primeiro, k = 5 | 0,89 | 0,89 | 1 | 4 / 5 | 1,0 | 0,0021 |
 | busca primeiro, k = 10 | 0,95 | 0,92 | 1 | 5 / 5 | 1,0 | 0,0029 |
-| **+ alínea pelo pai, "Citado por" nas passagens** | **0,95** | **0,95** | **0** | **5 / 5** | **1,0** | **0,0029** |
+| + alínea pelo pai, "Citado por" nas passagens | 0,95 | 0,95 | 0 | 5 / 5 | 1,0 | 0,0029 |
 
-- Falhas: `nr12-guards` (busca, conhecida desde a ADR 0008) e `clt-admission-not-recorded`.
-  Na segunda, a passagem do art. 29 mostra "Citado por: art. 29-A" e o art. 47 é
-  recuperado, mas o modelo responde com o § 3º (auto de infração) e não busca a multa. É
-  limite de síntese, não de busca, e o conjunto de perguntas é pequeno demais para ajustar
-  um prompt a uma pergunta só.
+As linhas acima são do `gpt-5.4-mini`. Comparação de modelos no grafo final
+(`agent_run --model`; custo por chamada sem cache, porque uma rodada repetida é cobrada quase
+toda pelo preço de cache):
+
+| modelo | rodadas: citou | citações inválidas | recusas fora do escopo | chamadas ao modelo | US$ / chamada | s / pergunta |
+|---|---|---|---|---|---|---|
+| `gpt-5.4-mini` | 0,95, 0,95 | 0, 0 | 5/5, 5/5 | 1,0 | 0,0023 | 2,8 |
+| **`gpt-6-luna`** | **0,95, 0,97, 0,97** | **0, 0, 0** | **5/5 em todas** | **1,1** | **0,00035** | **2,7** |
+
+- O `gpt-6-luna` buscou a multa do art. 29-A pelo "Citado por" nas suas rodadas, então sua
+  única falha constante é o `nr12-guards` (busca, conhecida desde a ADR 0008). Ele quase não
+  usa tokens de raciocínio no esforço baixo (2 por chamada em média, contra 28). Um deslize
+  de redação observado: "pode lavrar" onde o art. 29, § 3º diz "acarretará".
+- Com o `gpt-5.4-mini`, o `clt-admission-not-recorded` em geral falhava: a passagem do
+  art. 29 mostra "Citado por: art. 29-A" e o art. 47 é recuperado, mas o modelo respondia
+  com o § 3º (auto de infração) e não buscava a multa.
+- A checagem de citações verifica que o rótulo foi recuperado, não que a passagem sustenta a
+  frase que ela encerra; isso exige ler as respostas.
 - Uma rodada por pergunta: a saída do modelo varia, então uma pergunta pode trocar de
   resultado entre rodadas. A pergunta da escada citou certo em 1 de 3 rodadas antes de as
   alíneas serem validadas pelo pai.
-- Cada pergunta custa cerca de 2.100 tokens de entrada e 130 de saída, e leva cerca de 4 s.
-  O cache cobre 7% da entrada: com uma chamada por pergunta, só o prompt de sistema e os
-  schemas das ferramentas se repetem.
+- Cada chamada ao modelo tem cerca de 2.100 a 3.000 tokens de entrada e 90 a 130 de saída.
+  Entre perguntas diferentes o cache cobre pouco: com cerca de uma chamada por pergunta, só
+  o prompt de sistema e os schemas das ferramentas se repetem.
 - As referências reversas são textuais: "art. 29 desta Consolidação" é achado, e também uma
   menção no contexto de outra lei. Itens de anexo são buscados só dentro do próprio anexo.
 - A recusa nomeia as fontes indexadas (lidas de `sources`), então NR-10 e NR-11 entram no

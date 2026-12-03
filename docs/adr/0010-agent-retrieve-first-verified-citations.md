@@ -18,10 +18,11 @@ sets the duty; art. 29-A, which cites it, sets the fine) fail with structural ch
 
     START -> retrieve -> model --(tool calls)--> tools -> model ... --(answer)--> finish -> END
 
-- **Model:** `gpt-5.4-mini` (`CHAT_MODEL`), through the Responses API, with low reasoning
-  effort (`AGENT_REASONING_EFFORT`). On Chat Completions this model refuses tools together
-  with reasoning. Price registered in the ledger, with cached input
-  (USD 0.75 / 4.50 / 0.075 per million tokens).
+- **Model:** `gpt-6-luna` (`CHAT_MODEL`), through the Responses API, with low reasoning
+  effort (`AGENT_REASONING_EFFORT`). Price registered in the ledger, with cached input
+  (USD 0.10 / 0.50 / 0.01 per million tokens). The graph was built and tuned with
+  `gpt-5.4-mini`, which on Chat Completions refuses tools together with reasoning; the
+  switch is measured below.
 - **retrieve:** the user's literal question goes to `search()` (vector + shortcut, ADR 0009)
   with k = 10 before the model acts. The result reaches the model as a search it has
   already made.
@@ -61,6 +62,10 @@ sets the duty; art. 29-A, which cites it, sets the fine) fail with structural ch
   regex over about 2,000 chunks takes milliseconds, so there is no table to keep in sync.
 - **Medium reasoning effort:** did not follow "Citado por" on the two-hop question either
   (0 of 3), at higher cost.
+- **Keep `gpt-5.4-mini`:** the same citation rate at about 6.5 times the cost per call
+  (table below). Side by side on 7 questions, it once cited art. 59 for a statement about
+  professional drivers that art. 59 does not make; `gpt-6-luna` cited art. 61, § 2º for its
+  equivalent statement.
 
 ## Consequences
 
@@ -74,19 +79,31 @@ the answer's valid citations.
 | model makes the first search | 0.95 | 0.95 | 2 | 5 / 5 | 2.0 | 0.0028 |
 | retrieve-first, k = 5 | 0.89 | 0.89 | 1 | 4 / 5 | 1.0 | 0.0021 |
 | retrieve-first, k = 10 | 0.95 | 0.92 | 1 | 5 / 5 | 1.0 | 0.0029 |
-| **+ alínea through parent, "Citado por" in passages** | **0.95** | **0.95** | **0** | **5 / 5** | **1.0** | **0.0029** |
+| + alínea through parent, "Citado por" in passages | 0.95 | 0.95 | 0 | 5 / 5 | 1.0 | 0.0029 |
 
-- Misses: `nr12-guards` (retrieval, known since ADR 0008) and `clt-admission-not-recorded`.
-  In the second, the art. 29 passage shows "Citado por: art. 29-A" and art. 47 is retrieved,
-  but the model answers with § 3º (auto de infração) and does not fetch the fine. This is a
-  synthesis limit, not a retrieval one, and the question set is too small to tune a prompt
-  for one question.
+The rows above are `gpt-5.4-mini`. Model comparison on the final graph (`agent_run --model`;
+cost per model call without cache, since a repeated run is billed mostly at the cached price):
+
+| model | runs: cited | invalid citations | out of scope refused | model calls | USD / call | s / question |
+|---|---|---|---|---|---|---|
+| `gpt-5.4-mini` | 0.95, 0.95 | 0, 0 | 5/5, 5/5 | 1.0 | 0.0023 | 2.8 |
+| **`gpt-6-luna`** | **0.95, 0.97, 0.97** | **0, 0, 0** | **5/5 in all** | **1.1** | **0.00035** | **2.7** |
+
+- `gpt-6-luna` fetched the fine of art. 29-A through "Citado por" in its runs, so its only
+  steady miss is `nr12-guards` (retrieval, known since ADR 0008). It uses almost no reasoning
+  tokens at low effort (2 per call on average, against 28). One wording slip seen: "pode
+  lavrar" (may) where art. 29, § 3º says "acarretará" (shall).
+- With `gpt-5.4-mini`, `clt-admission-not-recorded` usually missed: the art. 29 passage shows
+  "Citado por: art. 29-A" and art. 47 is retrieved, but the model answered with § 3º (auto de
+  infração) and did not fetch the fine.
+- The citation check verifies that a label was retrieved, not that the passage supports the
+  sentence it ends; that needs reading the answers.
 - One run per question: model output varies, so a single question can flip between runs. The
   ladder question cited correctly in 1 of 3 runs before alíneas were validated through their
   parent.
-- Each question costs about 2,100 input and 130 output tokens and takes about 4 s. The cache
-  covers 7% of input: with one call per question, only the system prompt and tool schemas
-  repeat.
+- Each model call has about 2,100 to 3,000 input and 90 to 130 output tokens. Across
+  different questions the cache covers little: with about one call per question, only the
+  system prompt and tool schemas repeat.
 - The reverse references are textual: "art. 29 desta Consolidação" is found, and so is a
   mention in another law's context. Annex items are searched only within their annex.
 - The refusal names the indexed sources (read from `sources`), so NR-10 and NR-11 join the

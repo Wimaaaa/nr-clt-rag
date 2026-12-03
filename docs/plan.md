@@ -28,33 +28,33 @@ inciso).
 ## State on 2026-12-03, end of phase 7
 
 **Verified:**
-- Agent (ADR 0010): `python -m src.agent.graph "pergunta" [--trace]`. LangGraph graph
-  retrieve -> model <-> tools -> finish; `gpt-5.4-mini` via the Responses API, low reasoning
+- Agent (ADR 0010): `python -m src.agent.graph ["pergunta"] [--trace]`. LangGraph graph
+  retrieve -> model <-> tools -> finish; `gpt-6-luna` via the Responses API, low reasoning
   effort. First search with the literal question, k = 10; tools `SearchPassages` (k = 5) and
   `GetItem`; each passage lists "Citado por" (reverse references by regex,
   `ref_lookup.citing`). Citations are checked in code against the labels retrieved; an
   alínea/inciso is valid through its parent; an answer with no valid citation becomes the
   refusal.
 - Agent evaluation (`python -m src.eval.agent_run --save eval/agent_results.md`, about
-  USD 0.12 and 2 minutes per run): 37 questions + 5 out of scope (`eval/out_of_scope.jsonl`).
-  Retrieved 0.95, cited 0.95, 0 invalid citations, 5/5 refusals, 1.0 model call and
-  USD 0.0029 per question, about 4 s each.
-- `gpt-6-luna` compared with `gpt-5.4-mini` (`agent_run --model`, two full runs each):
-  cited 0.95 / 0.97 against 0.95 / 0.95, 0 invalid citations and 5/5 refusals in all four;
-  without cache, about USD 0.00035 per model call against USD 0.0023; latency similar
-  (about 2.7 s per question, concurrent). Side by side on 7 questions, its answers checked
-  against the text were faithful and shorter; it got the art. 29-A fine in both runs. Report:
-  `eval/agent_results-gpt-6-luna.md`. Default still `gpt-5.4-mini` (ADR 0010) pending the
-  user's decision.
+  USD 0.01 to 0.02 and 1 minute per run with luna): 37 questions + 5 out of scope
+  (`eval/out_of_scope.jsonl`). Retrieved 0.97, cited 0.97, 0 invalid citations, 5/5
+  refusals, 1.1 model calls per question; only miss `nr12-guards` (retrieval).
+- Default chat model is `gpt-6-luna` (ADR 0010, decided by the user on 2026-12-03): three
+  full runs cited 0.95 / 0.97 / 0.97 against 0.95 / 0.95 for `gpt-5.4-mini`, 0 invalid
+  citations and 5/5 refusals in all; without cache about USD 0.00035 per model call against
+  USD 0.0023; similar latency (about 2.7 s per question). `eval/agent_results.md` is luna;
+  the mini run is kept in `eval/agent_results-gpt-5.4-mini.md`. Compare models with
+  `python -m src.eval.agent_run --model <name>` (the price must be in `src/ledger.py`).
+- `python -m src.agent.graph` with no question opens an interactive prompt.
 - NR-12 Anexo XII item 1 split into 38 definitions (`Anexo XII:1:<term>`, section
   "Definições"; bullets kept with their term, a page-wrapped line rejoined, the "Figura 1"
   caption dropped). 1051 items; 1021 structural and 395 fixed chunks loaded. Default search
   unchanged (recall@5 0.89, MRR@10 0.83) with fewer tokens (869 -> 847); fewer long chunks
   also freed full-text slots for CLT questions. `nr12-rigging-plan` now expects the specific
   definition.
-- Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-5.4-mini` registered
-  (0.75 / 4.50 / 0.075, checked by the user on 2026-12-03). USD 0.53 spent in total, USD 0.50
-  of it on this session's agent runs.
+- Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-6-luna` (0.10 / 0.50 / 0.01)
+  and `gpt-5.4-mini` (0.75 / 4.50 / 0.075) registered, both checked by the user on
+  2026-12-03. USD 0.61 spent in total, almost all of it on this session's agent runs.
 - Evaluation (ADR 0008): `eval/questions.jsonl` has 37 questions (13 paraphrase, 20
   vocabulary, 4 reference; 7 written by the user with rare terms), expected refs checked
   against the extracted text. `python -m src.eval.run --save eval/results.md` runs 10
@@ -99,9 +99,10 @@ inciso).
   its top 10. Rare exact terms do not rescue full-text on this set.
 - Two-hop questions fail with structural chunks: "esquecer de registrar a data de admissão"
   needs art. 29 (the duty) to reach art. 29-A (the fine); fixed chunks hold both and hit at
-  rank 4 to 6. The agent sees "Citado por: art. 29-A" on the art. 29 passage but answers
-  with § 3º (auto de infração) and does not fetch the fine, at low and medium effort alike
-  (ADR 0010). Not tuned further: one question.
+  rank 4 to 6. The agent sees "Citado por: art. 29-A" on the art. 29 passage; `gpt-6-luna`
+  fetches it in its runs, `gpt-5.4-mini` usually did not (ADR 0010).
+- The citation check proves a label was retrieved, not that the passage supports the
+  sentence; read answers when changing the prompt or the model.
 - The agent evaluation is one run per question; model output varies between runs.
 - `nr12-guards` ("proteção nas partes que podem machucar" -> 12.5.1) fails in every
   configuration: vector returns items that presuppose guards (12.5.11, Anexo XI). Kept as a

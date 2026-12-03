@@ -1,6 +1,6 @@
 """Question-answering agent over the indexed regulations, as an explicit LangGraph graph.
 
-Usage: python -m src.agent.graph "pergunta" [--trace]
+Usage: python -m src.agent.graph ["pergunta"] [--trace]   (no question: interactive)
 
     START -> retrieve -> model --(tool calls)--> tools -> model ... --(answer)--> finish -> END
 
@@ -90,7 +90,7 @@ class Answer:
 
 
 def chat_model() -> str:
-    return env("CHAT_MODEL", "gpt-5.4-mini")
+    return env("CHAT_MODEL", "gpt-6-luna")
 
 
 def _sources(conn) -> list[str]:
@@ -99,7 +99,7 @@ def _sources(conn) -> list[str]:
 
 def build(conn, run_id: str, sources: list[str]):
     name = chat_model()
-    # Responses API: gpt-5.4-mini only combines tools with reasoning there.
+    # Responses API: gpt-5.4-mini only combines tools with reasoning there (ADR 0010).
     llm = ChatOpenAI(model=name, api_key=env("OPENAI_API_KEY"), use_responses_api=True,
                      reasoning={"effort": env("AGENT_REASONING_EFFORT", "low")})
     with_tools = llm.bind_tools(TOOLS)
@@ -192,11 +192,29 @@ def ask(question: str, conn=None) -> tuple[Answer, list[AnyMessage]]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("question")
+    p.add_argument("question", nargs="?")
     p.add_argument("--trace", action="store_true", help="print tool calls and passages")
     a = p.parse_args()
-    answer, messages = ask(a.question)
-    if a.trace:
+    if a.question:
+        _show(a.question, a.trace)
+        return
+    # Interactive: one connection, a fresh agent run per question (no memory between them).
+    print(f"Modelo: {chat_model()}. Pergunte sobre a CLT ou as NRs indexadas; "
+          "linha vazia para sair.")
+    with connect() as conn:
+        while True:
+            try:
+                question = input("\n> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                break
+            if not question:
+                break
+            _show(question, a.trace, conn)
+
+
+def _show(question: str, trace: bool, conn=None) -> None:
+    answer, messages = ask(question, conn)
+    if trace:
         for m in messages:
             if isinstance(m, AIMessage) and m.tool_calls:
                 for c in m.tool_calls:
