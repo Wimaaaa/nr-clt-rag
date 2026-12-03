@@ -1,6 +1,7 @@
 # ADR 0007: Hybrid search with RRF, accent-insensitive full-text and exact-reference shortcut
 
-- **Status:** accepted
+- **Status:** accepted; fusion as the default superseded by [0009](0009-default-search-vector-and-shortcut.md)
+  (the shortcut and the full-text config stand)
 - **Date:** 2026-12-02
 
 ## Context

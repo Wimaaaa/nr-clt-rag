@@ -20,27 +20,28 @@ inciso).
 | 2. NR-12 | extraction, structural and fixed chunking, load, vector search | 0003, 0004, 0005 | done |
 | 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
-| 5. Evaluation | `eval/questions.jsonl` (30), recall@5 and MRR@10 in 10 configurations | 0008 | **in progress** (default search decision open) |
+| 5. Evaluation | `eval/questions.jsonl` (37), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | to write | pending |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
 
-## State on 2026-12-02, phase 5 runner done
+## State on 2026-12-03, end of phase 5
 
 **Verified:**
-- Evaluation (ADR 0008): `eval/questions.jsonl` has 30 questions (11 paraphrase, 15
-  vocabulary, 4 reference), expected refs checked against the extracted text.
-  `python -m src.eval.run --save eval/results.md` runs 10 configurations in about a minute
-  for one embedding call. Latest results in `eval/results.md`: structural vector+refs is best
-  (recall@5 0.90, MRR@10 0.84, 862 tokens), hybrid 0.87 / 0.70 / 1196, structural beats
-  fixed on MRR and tokens. Full-text with OR between lexemes lowers ranks through RRF;
-  `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
-- `hybrid_search.search()` accepts a precomputed `vector` and `ft_norm`; the CLI is unchanged.
+- Evaluation (ADR 0008): `eval/questions.jsonl` has 37 questions (13 paraphrase, 20
+  vocabulary, 4 reference; 7 written by the user with rare terms), expected refs checked
+  against the extracted text. `python -m src.eval.run --save eval/results.md` runs 10
+  configurations in about a minute for one embedding call. Structural vector+refs: recall@5
+  0.89, MRR@10 0.83, 869 tokens; hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
+  and tokens. `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
+- Default search is vector + exact-reference shortcut (ADR 0009): `DEFAULT_MODE = "vector"`
+  in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
+  comparison; `search()` accepts a precomputed `vector` and `ft_norm`.
 - Supabase: Postgres 17.12, pgvector 0.8.2, unaccent; tables `sources`, `chunks`,
   `model_usage`. Migrations 001 to 004 applied (003: text search config `pt_unaccent`; 004:
   stopwords dropped before `unaccent`; `tsv` and its GIN index recreated each time).
-- Hybrid search (`src/retrieval/hybrid_search.py`, ADR 0007): full-text with OR between
-  lexemes + vector, top 20 of each fused by RRF k = 60; references named in the question are
+- Hybrid mode (`--mode hybrid`, ADR 0007): full-text with OR between lexemes + vector, top
+  20 of each fused by RRF k = 60. In every mode, references named in the question are
   pinned first (`ref_lookup.py`, equality against `metadata.refs`, NR headings fall back to
   children). Manual checks in ADR 0007: art. 143, 59, 482, 12.6.3 first; "item 12.6" and
   "Anexo VIII, item 2.7" resolved by the shortcut. `tests/test_ref_lookup.py` passes.
@@ -64,7 +65,7 @@ inciso).
 - Fully repealed or vetoed articles are not indexed (ADR 0004): the system cannot answer
   "art. X was repealed".
 
-**Known limitations of the hybrid search (accepted, see ADR 0007):**
+**Known limitations of the search (accepted, see ADR 0007 to 0009):**
 - A question that is only a reference ("o que diz o art. 59-A?") returns the pinned chunk and
   then noise; phase 7's `get_item` covers it.
 - `ts_rank_cd` has no length normalization; normalization did not help (ADR 0008).
@@ -80,19 +81,19 @@ inciso).
 - Refs below parágrafo level (inciso, alínea: "art. 482, alínea f") fall back to the article.
 - Negation is lost in full-text ("não" is a stopword); vector search still carries it.
 
-**Next (finish phase 5):**
-1. The user added 7 questions on 2026-12-03 (37 total; rare terms CTPS, datilografia,
-   prato rotativo, Rigging, cesto suspenso). Results in `eval/results.md`: structural
-   vector+refs 0.89 / 0.83 / 869 tokens, hybrid 0.86 / 0.68 / 1149. More questions welcome.
-2. Decide the default search: keep hybrid, switch to vector+refs, or keep full-text but
-   drop very common query terms (a document-frequency cutoff standing in for IDF). The
-   decision supersedes part of ADR 0007: new ADR (English + `pt-br/`), and `hybrid_search`
-   default changed accordingly.
-3. NR-12 extraction: Anexo XII:1 holds all of the annex's definitions in one 7175-char item
+- Scores printed in vector mode are RRF scores over one list (1 / (60 + rank)), not cosine;
+  no relevance threshold can be read from them.
+
+**Next:**
+1. NR-12 extraction: Anexo XII:1 holds all of the annex's definitions in one 7175-char item
    (split into 7 chunks with the same ref), while Anexo IV has one item per definition
-   (`Anexo IV:Controles`). Split Anexo XII definitions the same way, re-chunk and reload
-   NR-12; then `nr12-rigging-plan` stops being an easy hit.
-4. Then phase 6 (NR-10, NR-11) or phase 7 (agent), by the deadline's cut order.
+   (`Anexo IV:Controles`). Split Anexo XII definitions the same way, inspect the output,
+   re-chunk and reload NR-12, rerun the evaluation; `nr12-rigging-plan` should then need the
+   right chunk to hit.
+2. Phase 7 (agent) before phase 6: the deadline's cut order drops NR-10/NR-11 first. The
+   agent uses `search()` with its defaults; `get_item` should also cover two-hop questions
+   (art. 29-A citing art. 29).
+3. More evaluation questions are welcome at any time; rerun and save `eval/results.md`.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
@@ -135,7 +136,7 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and finish phase 5 (evaluation).
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and fix the Anexo XII definitions, then start phase 7 (agent).
 Explain the decisions as you go, in Portuguese; I want to learn chunking and search
 hands-on.
 ```

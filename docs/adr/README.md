@@ -17,7 +17,8 @@ To change a decision, write a new ADR and mark the old one "superseded by NNNN".
 | [0004](0004-official-sources-and-text-in-force.md) | Official sources; index only the text in force | accepted |
 | [0005](0005-vector-index.md) | Partial HNSW per strategy, with iterative scan | accepted |
 | [0006](0006-usage-ledger-and-spending-cap.md) | Model usage ledger and spending cap | accepted |
-| [0007](0007-hybrid-search-rrf.md) | Hybrid search (RRF k = 60), accent-insensitive full-text, exact-reference shortcut | accepted |
+| [0007](0007-hybrid-search-rrf.md) | Hybrid search (RRF k = 60), accent-insensitive full-text, exact-reference shortcut | accepted; fusion default superseded by 0009 |
 | [0008](0008-retrieval-evaluation.md) | Retrieval evaluation by expected refs, recall@5 and MRR@10 | accepted |
+| [0009](0009-default-search-vector-and-shortcut.md) | Default search is vector + exact-reference shortcut, without full-text | accepted |
 
 Planned: agent with citations.

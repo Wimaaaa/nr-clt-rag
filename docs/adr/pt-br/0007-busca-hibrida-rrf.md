@@ -1,6 +1,7 @@
 # ADR 0007: Busca híbrida com RRF, full-text sem acentos e atalho por referência exata
 
-- **Status:** aceita
+- **Status:** aceita; a fusão como padrão foi substituída pela [0009](0009-busca-padrao-vetor-e-atalho.md)
+  (o atalho e a configuração do full-text continuam valendo)
 - **Data:** 2026-12-02
 
 ## Contexto

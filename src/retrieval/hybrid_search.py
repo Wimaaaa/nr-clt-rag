@@ -1,7 +1,10 @@
-"""Hybrid search: exact-reference shortcut, then vector + full-text merged by RRF.
+"""Search entry point: exact-reference shortcut, then vector, full-text or both merged by RRF.
 
 Usage: python -m src.retrieval.hybrid_search "question" [--strategy fixed] [--sources NR-12]
-           [-k 5] [--mode hybrid|vector|fulltext] [--no-refs] [--explain]
+           [-k 5] [--mode vector|hybrid|fulltext] [--no-refs] [--explain]
+
+The default is vector + shortcut (ADR 0009): on the evaluation set, full-text fused by RRF
+lowered the rank of right answers. The hybrid and full-text modes stay for comparison.
 
 Reciprocal Rank Fusion: score(d) = sum over lists of 1 / (RRF_K + rank of d in that list).
 It uses only ranks, so the cosine similarity (~0.3 to 0.7) and ts_rank_cd (unbounded) never
@@ -18,6 +21,7 @@ from src.retrieval.vector_search import Result, connect, embed_question, search_
 RRF_K = 60   # Cormack et al. (2009); larger values flatten the gap between nearby ranks
 DEPTH = 20   # candidates taken from each list before fusion
 MODES = ("hybrid", "vector", "fulltext")
+DEFAULT_MODE = "vector"  # ADR 0009
 
 
 def rrf(lists: dict[str, list[Result]], k: int = RRF_K) -> list[Result]:
@@ -32,7 +36,7 @@ def rrf(lists: dict[str, list[Result]], k: int = RRF_K) -> list[Result]:
 
 
 def search(conn, question: str, strategy: str = "structural", sources: list[str] | None = None,
-           k: int = 5, mode: str = "hybrid", refs: bool = True,
+           k: int = 5, mode: str = DEFAULT_MODE, refs: bool = True,
            vector: np.ndarray | None = None, ft_norm: int = NORMALIZATION) -> list[Result]:
     """`vector`: the question's embedding, if already computed (the evaluation reuses it).
     `ft_norm`: ts_rank_cd normalization flags for the full-text list."""
@@ -61,7 +65,7 @@ def main() -> None:
     p.add_argument("--strategy", default="structural")
     p.add_argument("--sources", nargs="*")
     p.add_argument("-k", type=int, default=5)
-    p.add_argument("--mode", default="hybrid", choices=MODES)
+    p.add_argument("--mode", default=DEFAULT_MODE, choices=MODES)
     p.add_argument("--no-refs", action="store_true", help="disable the exact-reference shortcut")
     p.add_argument("--explain", action="store_true", help="show each list's rank per result")
     p.add_argument("--full", action="store_true", help="print each chunk's whole text")
