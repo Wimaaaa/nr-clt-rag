@@ -30,6 +30,13 @@ sets the duty; art. 29-A, which cites it, sets the fine) fail with structural ch
   `GetItem` (a provision by reference, with fallback to its children). Every passage shows
   its citable labels and a **"Citado por"** line: the provisions whose text mentions it,
   found by regex at query time (`ref_lookup.citing`), labels only.
+- **Annex general provisions:** when passages come from an annex with several sections
+  (Anexos VI, VII, VIII, X), its first section (general provisions, 430 to 780 tokens) is
+  added after the passages, with citable labels (`tools.annex_general`). Anexo X, item 1.3
+  exempts from the emergency stop the machines of the annex whose items do not require one;
+  a search for "máquina prato rotativo" never brings it. Excluded: single-section annexes
+  (no separate general part) and the Anexo XII definitions (about 2,000 tokens, retrieved
+  one by one).
 - **Citations:** one label per bracket, `[CLT, art. 59, § 2º]`,
   `[NR-12, Anexo XII, item 1, Berço]` (`src/agent/citations.py`). `finish` checks each
   citation against the labels the tools showed in this run. A citation below the indexed
@@ -62,6 +69,10 @@ sets the duty; art. 29-A, which cites it, sets the fine) fail with structural ch
   regex over about 2,000 chunks takes milliseconds, so there is no table to keep in sync.
 - **Medium reasoning effort:** did not follow "Citado por" on the two-hop question either
   (0 of 3), at higher cost.
+- **Annex general provisions in each chunk's indexed text** (like the hierarchy path): every
+  vector of an annex would carry about 600 tokens of the same text, making the annex's
+  machines alike to the search, which is the precision ADR 0003 measured. Added at answer
+  time instead, where they cost tokens but not ranking.
 - **Keep `gpt-5.4-mini`:** the same citation rate at about 6.5 times the cost per call
   (table below). Side by side on 7 questions, it once cited art. 59 for a statement about
   professional drivers that art. 59 does not make; `gpt-6-luna` cited art. 61, § 2º for its
@@ -98,6 +109,11 @@ cost per model call without cache, since a repeated run is billed mostly at the 
   infração) and did not fetch the fine.
 - The citation check verifies that a label was retrieved, not that the passage supports the
   sentence it ends; that needs reading the answers.
+- Annex general provisions, measured with `nr12-rotary-plate-emergency-stop` (kind
+  `annex-general`, expects Anexo X, item 1.3). The question came from the user's comparison
+  with NotebookLM, which answered it from the whole PDFs. It fails in all 10 retrieval
+  configurations, by design, and the agent cites 1.3: agent cited 0.97 on 39 questions
+  (`gpt-6-luna`), with about USD 0.0004 and 3.3 s per question against 0.0003 and 2.7 s.
 - One run per question: model output varies, so a single question can flip between runs. The
   ladder question cited correctly in 1 of 3 runs before alíneas were validated through their
   parent.

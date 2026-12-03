@@ -1,17 +1,17 @@
-Full-text normalization: 0. 38 questions; 1 absent, 13 paraphrase, 4 reference, 20 vocabulary
+Full-text normalization: 0. 39 questions; 1 absent, 1 annex-general, 13 paraphrase, 4 reference, 20 vocabulary
 
-| strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall absent | recall paraphrase | recall reference | recall vocabulary |
-|---|---|---|---|---|---|---|---|---|
-| structural | vector | 0.82 | 0.74 | 844 | 1.00 | 0.77 | 0.25 | 0.95 |
-| structural | fulltext | 0.42 | 0.33 | 1358 | 0.00 | 0.23 | 0.25 | 0.60 |
-| structural | hybrid-no-refs | 0.76 | 0.59 | 1146 | 1.00 | 0.62 | 0.00 | 1.00 |
-| structural | vector+refs | 0.89 | 0.84 | 842 | 1.00 | 0.77 | 1.00 | 0.95 |
-| structural | hybrid | 0.87 | 0.68 | 1128 | 1.00 | 0.62 | 1.00 | 1.00 |
-| fixed | vector | 0.82 | 0.68 | 1440 | 1.00 | 0.69 | 0.25 | 1.00 |
-| fixed | fulltext | 0.53 | 0.34 | 1467 | 1.00 | 0.31 | 0.00 | 0.75 |
-| fixed | hybrid-no-refs | 0.76 | 0.55 | 1449 | 1.00 | 0.77 | 0.00 | 0.90 |
-| fixed | vector+refs | 0.89 | 0.78 | 1429 | 1.00 | 0.69 | 1.00 | 1.00 |
-| fixed | hybrid | 0.87 | 0.66 | 1443 | 1.00 | 0.77 | 1.00 | 0.90 |
+| strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall absent | recall annex-general | recall paraphrase | recall reference | recall vocabulary |
+|---|---|---|---|---|---|---|---|---|---|
+| structural | vector | 0.79 | 0.72 | 832 | 1.00 | 0.00 | 0.77 | 0.25 | 0.95 |
+| structural | fulltext | 0.41 | 0.32 | 1352 | 0.00 | 0.00 | 0.23 | 0.25 | 0.60 |
+| structural | hybrid-no-refs | 0.74 | 0.57 | 1131 | 1.00 | 0.00 | 0.62 | 0.00 | 1.00 |
+| structural | vector+refs | 0.87 | 0.82 | 831 | 1.00 | 0.00 | 0.77 | 1.00 | 0.95 |
+| structural | hybrid | 0.85 | 0.67 | 1114 | 1.00 | 0.00 | 0.62 | 1.00 | 1.00 |
+| fixed | vector | 0.79 | 0.66 | 1439 | 1.00 | 0.00 | 0.69 | 0.25 | 1.00 |
+| fixed | fulltext | 0.51 | 0.33 | 1466 | 1.00 | 0.00 | 0.31 | 0.00 | 0.75 |
+| fixed | hybrid-no-refs | 0.74 | 0.54 | 1447 | 1.00 | 0.00 | 0.77 | 0.00 | 0.90 |
+| fixed | vector+refs | 0.87 | 0.76 | 1429 | 1.00 | 0.00 | 0.69 | 1.00 | 1.00 |
+| fixed | hybrid | 0.85 | 0.64 | 1442 | 1.00 | 0.00 | 0.77 | 1.00 | 0.90 |
 
 Rank of the first hit per question (`-`: not in the top 10). Columns: s = structural, f = fixed; v = vector, ft = fulltext, hn = hybrid-no-refs, vr = vector+refs, h = hybrid.
 
@@ -54,4 +54,5 @@ Rank of the first hit per question (`-`: not in the top 10). Columns: s = struct
 | nr12-rotary-plate | vocabulary | 1 | 2 | 1 | 1 | 1 | 1 | 3 | 1 | 1 | 1 |
 | nr12-rigging-plan | vocabulary | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |
 | nr12-suspended-basket | vocabulary | 2 | 1 | 1 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| nr12-rotary-plate-emergency-stop | annex-general | - | - | - | - | - | - | - | - | - | - |
 | clt-minimum-wage-value | absent | 1 | 6 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 |

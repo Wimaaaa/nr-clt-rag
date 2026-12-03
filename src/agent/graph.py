@@ -61,6 +61,9 @@ Rules:
   sources, answer only: "{refusal}"
 - Do not give legal advice beyond the text; when the answer depends on facts not in the
   question, say which.
+- Passages under "Disposições gerais" of an annex apply to every item of that annex: use
+  them when they add a requirement, an exemption or a scope condition to the item asked
+  about, and cite them.
 - When the question asks what happens if a duty is not met (fine, penalty, right),
   fetch with GetItem the provisions listed under "Citado por" of the passage that states
   the duty, before answering: the penalty is usually in a provision that cites the duty.

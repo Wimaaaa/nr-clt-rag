@@ -44,27 +44,71 @@ class GetItem(BaseModel):
 TOOLS = [SearchPassages, GetItem]
 
 
+def _passage(r: Result, cited_by: list[tuple[str, str]] = ()) -> tuple[str, list[str]]:
+    own = [label(r.source, ref) for ref in r.refs]
+    main = label(r.source, r.ref) if r.ref else own[0]
+    others = [x for x in own if x != main]
+    head = main + (f" (também citável: {'; '.join(others)})" if others else "")
+    block = f"--- {head}\nCaminho: {r.hierarchy}\n{r.content}"
+    if cited_by:
+        block += "\nCitado por: " + "; ".join(label(s, ref) for s, ref in cited_by)
+    return block, own
+
+
+def annex_general(conn, source: str, block: str) -> list[Result]:
+    """The general provisions of an annex: its first section, when the annex has several.
+
+    Anexo X opens with "Introdução" (1.3: machines without an emergency-stop requirement
+    are exempt from it), Anexo VIII with "Prensas" (1.x). These apply to every item of the
+    annex, but a search for one machine does not bring them. Single-section annexes have no
+    separate general part; the Anexo XII definitions are excluded (about 2,000 tokens, and
+    each definition is retrieved on its own).
+    """
+    rows = conn.execute(
+        """with s as (select section_title, min(position) as first from chunks
+                      where strategy = 'structural' and source = %s
+                        and metadata->>'block' = %s group by section_title)
+           select id, source, ref, metadata->'refs', hierarchy, content, 1.0 from chunks
+           where strategy = 'structural' and source = %s and metadata->>'block' = %s
+             and (select count(*) from s) > 1
+             and section_title = (select section_title from s order by first limit 1)
+             and section_title <> 'Definições'
+           order by position""", [source, block, source, block]).fetchall()
+    return [Result(*row) for row in rows]
+
+
 def _format(conn, results: list[Result]) -> tuple[str, set[str]]:
-    """Passages for the model, each with its citable labels and the provisions that cite it.
+    """Passages for the model, each with its citable labels and the provisions that cite it,
+    followed by the general provisions of every annex the passages come from.
 
     "Citado por" lists labels only, not text: to cite one, the model must fetch it first.
     It is how the agent reaches a consequence stated elsewhere (art. 29 sets the duty,
-    art. 29-A, which cites it, sets the fine).
+    art. 29-A, which cites it, sets the fine). The annex's general provisions are added at
+    answer time, not to each chunk's indexed text: there they would make the vectors of an
+    annex's 30 machines alike.
     """
     shown = {(r.source, r.ref) for r in results}
     blocks, labels = [], set()
     for r in results:
-        own = [label(r.source, ref) for ref in r.refs]
-        labels.update(own)
-        main = label(r.source, r.ref) if r.ref else own[0]
-        others = [x for x in own if x != main]
-        head = main + (f" (também citável: {'; '.join(others)})" if others else "")
-        block = f"--- {head}\nCaminho: {r.hierarchy}\n{r.content}"
         cited_by = [c for c in citing(conn, r.source, r.ref, limit=CITED_BY)
                     if c not in shown] if r.ref else []
-        if cited_by:
-            block += "\nCitado por: " + "; ".join(label(s, ref) for s, ref in cited_by)
-        blocks.append(block)
+        text, own = _passage(r, cited_by)
+        blocks.append(text)
+        labels.update(own)
+    ids = {r.id for r in results}
+    annexes = dict.fromkeys((r.source, r.ref.split(":")[0]) for r in results
+                            if r.ref and r.ref.startswith("Anexo "))
+    for source, block in annexes:
+        general = [g for g in annex_general(conn, source, block) if g.id not in ids]
+        if not general:
+            continue
+        blocks.append(f"=== Disposições gerais do {block} da {source} (valem para todos os "
+                      f"itens do anexo):")
+        for g in general:
+            text, own = _passage(g)
+            blocks.append(text)
+            labels.update(own)
+            ids.add(g.id)
     return "\n\n".join(blocks), labels
 
 

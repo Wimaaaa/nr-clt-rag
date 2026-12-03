@@ -32,6 +32,13 @@ estruturais.
   passagem mostra seus rótulos citáveis e uma linha **"Citado por"**: os dispositivos cujo
   texto a menciona, achados por regex na hora da consulta (`ref_lookup.citing`), só os
   rótulos.
+- **Disposições gerais de anexo:** quando as passagens vêm de um anexo com várias seções
+  (Anexos VI, VII, VIII, X), a primeira seção dele (disposições gerais, de 430 a 780
+  tokens) é acrescentada depois das passagens, com rótulos citáveis
+  (`tools.annex_general`). O Anexo X, item 1.3, dispensa da parada de emergência as
+  máquinas do anexo cujos itens não a exigem; uma busca por "máquina prato rotativo" nunca
+  traz esse item. Excluídos: anexos de seção única (sem parte geral separada) e as
+  definições do Anexo XII (uns 2 mil tokens, recuperadas uma a uma).
 - **Citações:** um rótulo por colchete, `[CLT, art. 59, § 2º]`,
   `[NR-12, Anexo XII, item 1, Berço]` (`src/agent/citations.py`). O nó `finish` confere
   cada citação contra os rótulos que as ferramentas mostraram nesta execução. Uma citação
@@ -68,6 +75,10 @@ estruturais.
   sincronizada.
 - **Esforço de raciocínio médio:** também não seguiu o "Citado por" na pergunta de dois
   saltos (0 de 3), a um custo maior.
+- **Disposições gerais do anexo no texto indexado de cada chunk** (como o caminho
+  hierárquico): todo vetor do anexo carregaria uns 600 tokens do mesmo texto, deixando as
+  máquinas do anexo parecidas para a busca, justamente a precisão que a ADR 0003 mediu.
+  Acrescentadas na hora da resposta, onde custam tokens mas não ranking.
 - **Manter o `gpt-5.4-mini`:** a mesma taxa de citação a cerca de 6,5 vezes o custo por
   chamada (tabela abaixo). Lado a lado em 7 perguntas, ele citou uma vez o art. 59 para uma
   afirmação sobre motoristas profissionais que o art. 59 não faz; o `gpt-6-luna` citou o
@@ -105,6 +116,11 @@ toda pelo preço de cache):
   com o § 3º (auto de infração) e não buscava a multa.
 - A checagem de citações verifica que o rótulo foi recuperado, não que a passagem sustenta a
   frase que ela encerra; isso exige ler as respostas.
+- Disposições gerais de anexo, medidas com `nr12-rotary-plate-emergency-stop` (tipo
+  `annex-general`, espera o Anexo X, item 1.3). A pergunta veio da comparação do usuário com
+  o NotebookLM, que a respondeu a partir dos PDFs inteiros. Ela falha nas 10 configurações
+  da busca, de propósito, e o agente cita o 1.3: o agente citou 0,97 em 39 perguntas
+  (`gpt-6-luna`), com cerca de US$ 0,0004 e 3,3 s por pergunta, contra 0,0003 e 2,7 s.
 - Uma rodada por pergunta: a saída do modelo varia, então uma pergunta pode trocar de
   resultado entre rodadas. A pergunta da escada citou certo em 1 de 3 rodadas antes de as
   alíneas serem validadas pelo pai.

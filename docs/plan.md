@@ -20,7 +20,7 @@ inciso).
 | 2. NR-12 | extraction, structural and fixed chunking, load, vector search | 0003, 0004, 0005 | done |
 | 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
-| 5. Evaluation | `eval/questions.jsonl` (38), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
+| 5. Evaluation | `eval/questions.jsonl` (39), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
@@ -36,11 +36,24 @@ inciso).
   alínea/inciso is valid through its parent; an answer with no valid citation becomes the
   refusal.
 - Agent evaluation (`python -m src.eval.agent_run --save eval/agent_results.md`, about
-  USD 0.01 to 0.02 and 1 minute per run with luna): 38 questions + 5 out of scope
+  USD 0.02 and 1 minute per run with luna): 39 questions + 5 out of scope
   (`eval/out_of_scope.jsonl`). Retrieved 0.97, cited 0.97, 0 invalid citations, 0 forbidden
-  content, 4/5 to 5/5 refusals, 1.1 model calls per question; only steady miss
-  `nr12-guards` (retrieval). An optional `forbid` regex per question marks content the answer
-  must not contain.
+  content, 4/5 to 5/5 refusals, 1.2 model calls, USD 0.0004 and 3.3 s per question; only
+  steady miss `nr12-guards` (retrieval). An optional `forbid` regex per question marks
+  content the answer must not contain.
+- Annex general provisions (ADR 0010): when passages come from Anexo VI, VII, VIII or X, the
+  annex's first section (general provisions) is appended at answer time
+  (`tools.annex_general`). Anexo X, item 1.3 (machines without an emergency-stop requirement
+  are exempt) now reaches "prato rotativo" answers. Measured by
+  `nr12-rotary-plate-emergency-stop` (kind `annex-general`): misses in every retrieval
+  configuration by design, cited by the agent.
+- Comparison with NotebookLM (user's test, 2026-12-03, same NR PDFs and the CLT): on "regras
+  de segurança para uma máquina prato rotativo" it gave the emergency-stop exemption, which
+  our agent missed before the annex fix; on "multa por pagar abaixo do mínimo" it said "50 a
+  2.000 cruzeiros". That wording is not in the Planalto HTML; art. 120 in force says
+  "cinquenta e dois mil cruzeiros", and similar figures appear only in struck-out text of
+  other articles (art. 51), which ADR 0004 removes. Material for the README: NotebookLM as a
+  baseline, long context against RAG.
 - Default chat model is `gpt-6-luna` (ADR 0010, decided by the user on 2026-12-03): three
   full runs cited 0.95 / 0.97 / 0.97 against 0.95 / 0.95 for `gpt-5.4-mini`, 0 invalid
   citations and 5/5 refusals in all; without cache about USD 0.00035 per model call against
@@ -57,11 +70,12 @@ inciso).
 - Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-6-luna` (0.10 / 0.50 / 0.01)
   and `gpt-5.4-mini` (0.75 / 4.50 / 0.075) registered, both checked by the user on
   2026-12-03. USD 0.61 spent in total, almost all of it on this session's agent runs.
-- Evaluation (ADR 0008): `eval/questions.jsonl` has 38 questions (13 paraphrase, 20
-  vocabulary, 4 reference, 1 absent; 8 written by the user), expected refs checked
-  against the extracted text. `python -m src.eval.run --save eval/results.md` runs 10
-  configurations in about a minute for one embedding call. Structural vector+refs: recall@5
-  0.89, MRR@10 0.84, 842 tokens (37 questions: 0.89 / 0.83 / 869); hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
+- Evaluation (ADR 0008): `eval/questions.jsonl` has 39 questions (13 paraphrase, 20
+  vocabulary, 4 reference, 1 absent, 1 annex-general; 9 from the user), expected refs
+  checked against the extracted text. `python -m src.eval.run --save eval/results.md` runs
+  10 configurations in about a minute for one embedding call. Structural vector+refs:
+  recall@5 0.87, MRR@10 0.82, 831 tokens (the annex-general question misses by design;
+  37 questions: 0.89 / 0.83 / 869); hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
   and tokens. `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
 - Default search is vector + exact-reference shortcut (ADR 0009): `DEFAULT_MODE = "vector"`
   in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
@@ -140,7 +154,7 @@ tests on 2026-12-03):**
 **Next:**
 1. Phase 8 (publication) before phase 6: README with diagram (the agent graph and the
    ingestion pipeline), the metrics of ADR 0009 and 0010, limitations (including the
-   answer limitations above), and an example
+   answer limitations above), the NotebookLM comparison, and an example
    answer; then make the repository public. The deadline's cut order drops NR-10/NR-11 first.
 2. Phase 6 if time remains: `extract_nr NR-10 NR-11`, inspect (counts per block, largest
    and smallest items, a definitions list like Anexo XII's), chunk, load. The refusal and
