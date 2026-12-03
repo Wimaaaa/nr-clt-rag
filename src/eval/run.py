@@ -1,6 +1,7 @@
 """Retrieval evaluation: recall@5 and MRR@10 over eval/questions.jsonl, per configuration.
 
 Usage: python -m src.eval.run [--only ID ...] [--save eval/results.md]
+       [--questions eval/external_questions.jsonl]
 
 A result is a hit when any of its metadata.refs equals one of the question's expected refs
 (the expected refs are alternatives: any one answers the question). No source filter: a real
@@ -35,8 +36,8 @@ class Outcome:
     context_tokens: int   # tokens of the top RECALL_AT chunks: what an answer prompt would carry
 
 
-def load_questions(only: list[str] | None) -> list[dict]:
-    qs = [json.loads(l) for l in QUESTIONS.open(encoding="utf-8") if l.strip()]
+def load_questions(only: list[str] | None, path: Path = QUESTIONS) -> list[dict]:
+    qs = [json.loads(l) for l in Path(path).open(encoding="utf-8") if l.strip()]
     ids = [q["id"] for q in qs]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicated question id")
@@ -117,9 +118,12 @@ def main() -> None:
     p.add_argument("--ft-norm", type=int, default=NORMALIZATION,
                    help="ts_rank_cd normalization flags (see fulltext_search.py)")
     p.add_argument("--summary-only", action="store_true", help="omit the per-question table")
+    p.add_argument("--questions", default=str(QUESTIONS),
+                   help="answer key (default eval/questions.jsonl; the external key is kept "
+                        "apart so the curated figures stay comparable)")
     a = p.parse_args()
 
-    questions = load_questions(a.only)
+    questions = load_questions(a.only, a.questions)
     with connect() as conn:
         check_expected(conn, questions)
         vectors = embed([q["question"] for q in questions], "embedding_eval",

@@ -10,13 +10,16 @@ amendment notes and revoked text, stays; callers decide what to ignore.
 """
 import re
 import unicodedata
+from bisect import bisect_right
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import pymupdf
 
 from src.config import DATA_RAW
-from src.ingest.extract_clt import _html_blocks
-from src.ingest.extract_nr import PAGE_HEADER, RE_PAGE_NUMBER, SYMBOLS
+from src.ingest.extract_clt import LAPSED, _clean, _html_blocks
+from src.ingest.extract_nr import (PAGE_HEADER, RE_AMENDMENT, RE_ANNEX, RE_PAGE_NUMBER,
+                                   SYMBOLS)
 
 
 @lru_cache(maxsize=None)
@@ -83,3 +86,90 @@ def words(text: str, keep_numbers: bool = False) -> list[str]:
     """
     tokens = [t.replace("-", "") for t in RE_WORD.findall(normalize(dehyphenate(text)))]
     return tokens if keep_numbers else [t for t in tokens if not RE_NUMBERING.match(t)]
+
+
+# --- word streams --------------------------------------------------------------------------
+
+@dataclass
+class Stream:
+    """Word tokens of a source, where each came from (page or block) and flagged positions."""
+    tokens: list[str] = field(default_factory=list)
+    where: list[int] = field(default_factory=list)
+    repealed: set[int] = field(default_factory=set)  # positions in revoked or repealed text
+
+    def add(self, text: str, where: int, repealed: bool = False):
+        for t in words(text):
+            if repealed:
+                self.repealed.add(len(self.tokens))
+            self.tokens.append(t)
+            self.where.append(where)
+
+
+@dataclass
+class NrRaw:
+    stream: Stream          # where = page
+    body_token: int         # first token of the body (after cover, publication list, TOC)
+    lines: list[tuple[int, str]]
+    blocks: list[str]       # block of each line: "body", "Anexo IV"
+
+
+@lru_cache(maxsize=None)
+def nr_stream(standard: str) -> NrRaw:
+    """Word stream of an NR's raw text. Amendment notes are left out; a revoked item, from
+    its number to its "(Revogado ...)" note, is flagged as repealed. A word hyphenated at a
+    line end goes whole onto the first line ("equipa-" / "mento")."""
+    lines = list(nr_lines(standard))
+    for k in range(len(lines) - 1):
+        (p, a), (q, b) = lines[k], lines[k + 1]
+        if a.endswith("-") and b[:1].islower():
+            head, _, rest = b.partition(" ")
+            lines[k], lines[k + 1] = (p, a[:-1] + head), (q, rest or " ")
+    prefix = standard.split("-")[1].lstrip("0")
+    first_item = next(i for i, (_, l) in enumerate(lines) if l.startswith(f"{prefix}.1.1 "))
+    body_line = max(i for i in range(first_item) if re.match(rf"^{prefix}\.1\.?\s", lines[i][1]))
+
+    text, offsets = "", []
+    for _, line in lines:
+        offsets.append(len(text))
+        text += line + "\n"
+    revoked = []  # from the line that starts the item or alínea to the end of the note
+    for m in RE_AMENDMENT.finditer(text):
+        if "Revogad" in m.group():
+            k = bisect_right(offsets, m.start()) - 1
+            while k > 0 and not re.match(r"^(?:\d+(?:\.\d+)*\.?|[a-z]\))\s", lines[k][1]):
+                k -= 1
+            revoked.append((offsets[k], m.end()))
+
+    raw, pos, body_token = Stream(), 0, None
+
+    def add(start, end):
+        nonlocal body_token
+        for k in range(bisect_right(offsets, start) - 1, len(lines)):
+            a, b = max(start, offsets[k]), min(end, offsets[k] + len(lines[k][1]) + 1)
+            if a >= end:
+                break
+            if body_token is None and offsets[k] >= offsets[body_line]:
+                body_token = len(raw.tokens)
+            raw.add(text[a:b], lines[k][0], any(s <= a < e for s, e in revoked))
+
+    for m in RE_AMENDMENT.finditer(text):
+        add(pos, m.start())
+        pos = m.end()
+    add(pos, len(text))
+
+    blocks, block = [], "body"
+    for _, line in lines:
+        m = RE_ANNEX.match(line)
+        if m:
+            block = f"Anexo {(m.group(1) or m.group(2)).upper()}"
+        blocks.append(block)
+    return NrRaw(raw, body_token, lines, blocks)
+
+
+@lru_cache(maxsize=None)
+def clt_stream(keep_struck: bool = False) -> Stream:
+    """Word stream of the CLT blocks with annotations removed (where = block index)."""
+    raw = Stream()
+    for b, text in enumerate(clt_blocks(keep_struck)):
+        raw.add(_clean(text)[0].replace(LAPSED, " "), b)
+    return raw

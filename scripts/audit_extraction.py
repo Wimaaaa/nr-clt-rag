@@ -25,14 +25,13 @@ import argparse
 import json
 import re
 import sys
-from bisect import bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from src.config import DATA_INTERIM
 from src.ingest import extract_clt
-from src.ingest.extract_nr import RE_AMENDMENT, RE_ANNEX, RE_VERB
-from src.ingest.source_text import clt_blocks, nr_lines, words
+from src.ingest.extract_nr import RE_VERB
+from src.ingest.source_text import Stream, clt_blocks, nr_stream, words
 
 INTERIM = DATA_INTERIM  # --interim points the audit at a copy of the extraction
 
@@ -59,22 +58,6 @@ RE_FLAT_TABLE = re.compile(r"(?:(?:[≤≥<>]\s*)?(?:\d+(?:,\d+)?|X)\s+){5,}")
 
 
 # --- coverage ------------------------------------------------------------------------------
-
-class Stream:
-    """Word tokens of a source, with the page (or block) of each and flagged positions."""
-
-    def __init__(self):
-        self.tokens: list[str] = []
-        self.where: list[int] = []
-        self.repealed: set[int] = set()  # token positions in revoked or repealed text
-
-    def add(self, text: str, where: int, repealed: bool = False):
-        for t in words(text):
-            if repealed:
-                self.repealed.add(len(self.tokens))
-            self.tokens.append(t)
-            self.where.append(where)
-
 
 def _grams(tokens: list[str], n: int):
     for s in range(len(tokens) - n + 1):
@@ -147,63 +130,6 @@ def _snippet(tokens):
 
 # --- NR ------------------------------------------------------------------------------------
 
-def _nr_raw(standard: str):
-    """Raw stream of an NR, the block of each raw line, and the first body token.
-
-    Amendment notes are left out of the stream; a revoked item (from its number to its
-    "(Revogado ...)" note) is flagged as repealed.
-    """
-    lines = list(nr_lines(standard))
-    # a word hyphenated at a line end goes whole onto the first line ("equipa-" / "mento")
-    for k in range(len(lines) - 1):
-        (p, a), (q, b) = lines[k], lines[k + 1]
-        if a.endswith("-") and b[:1].islower():
-            head, _, rest = b.partition(" ")
-            lines[k], lines[k + 1] = (p, a[:-1] + head), (q, rest or " ")
-    prefix = standard.split("-")[1].lstrip("0")
-    first_item = next(i for i, (_, l) in enumerate(lines) if l.startswith(f"{prefix}.1.1 "))
-    body_line = max(i for i in range(first_item) if re.match(rf"^{prefix}\.1\.?\s", lines[i][1]))
-
-    text, offsets = "", []
-    for _, line in lines:
-        offsets.append(len(text))
-        text += line + "\n"
-
-    # revoked spans: from the line that starts the item or alínea to the end of the note
-    revoked = []
-    for m in RE_AMENDMENT.finditer(text):
-        if "Revogad" in m.group():
-            k = bisect_right(offsets, m.start()) - 1
-            while k > 0 and not re.match(r"^(?:\d+(?:\.\d+)*\.?|[a-z]\))\s", lines[k][1]):
-                k -= 1
-            revoked.append((offsets[k], m.end()))
-
-    raw, pos, body_token = Stream(), 0, None
-
-    def add(start, end):
-        nonlocal body_token
-        for k in range(bisect_right(offsets, start) - 1, len(lines)):
-            a, b = max(start, offsets[k]), min(end, offsets[k] + len(lines[k][1]) + 1)
-            if a >= end:
-                break
-            if body_token is None and offsets[k] >= offsets[body_line]:
-                body_token = len(raw.tokens)
-            raw.add(text[a:b], lines[k][0], any(s <= a < e for s, e in revoked))
-
-    for m in RE_AMENDMENT.finditer(text):
-        add(pos, m.start())
-        pos = m.end()
-    add(pos, len(text))
-
-    blocks, block = [], "body"
-    for _, line in lines:
-        m = RE_ANNEX.match(line)
-        if m:
-            block = f"Anexo {(m.group(1) or m.group(2)).upper()}"
-        blocks.append(block)
-    return raw, body_token, lines, blocks
-
-
 def _page_words(raw: Stream, pages) -> set[str]:
     return {t for t, p in zip(raw.tokens, raw.where) if p in pages}
 
@@ -238,7 +164,8 @@ def audit_nr(standard: str, verbose: bool) -> list[str]:
     items = [json.loads(l) for l in (INTERIM / f"{standard.lower()}.jsonl")
              .open(encoding="utf-8")]
     by_ref = {i["ref"]: i for i in items}
-    raw, body_token, lines, line_blocks = _nr_raw(standard)
+    nr = nr_stream(standard)
+    raw, body_token, lines, line_blocks = nr.stream, nr.body_token, nr.lines, nr.blocks
     out = [f"## {standard}", "",
            f"{len(items)} items; " + ", ".join(f"{b}={n}" for b, n in
                                                 Counter(i["block"] for i in items).items()), ""]

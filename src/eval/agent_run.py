@@ -1,6 +1,7 @@
 """Agent evaluation: does the answer cite the expected provision, and refuse when it should?
 
 Usage: python -m src.eval.agent_run [--only ID ...] [--save eval/agent_results.md] [--workers 4]
+       [--questions eval/external_questions.jsonl] [--out-of-scope eval/external_out_of_scope.jsonl]
 
 In-scope questions come from eval/questions.jsonl (the retrieval answer key); out-of-scope
 ones from eval/out_of_scope.jsonl. Per in-scope question:
@@ -99,6 +100,9 @@ def main() -> None:
     p.add_argument("--only", nargs="*")
     p.add_argument("--save")
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--questions", default=str(QUESTIONS), help="in-scope answer key")
+    p.add_argument("--out-of-scope", default=str(OUT_OF_SCOPE),
+                   help="questions that should be refused ('' for none)")
     # .env wins over the shell environment (config.py), so a model comparison needs a flag
     p.add_argument("--model", help="chat model, instead of CHAT_MODEL")
     p.add_argument("--effort", help="reasoning effort, instead of AGENT_REASONING_EFFORT")
@@ -107,7 +111,8 @@ def main() -> None:
         os.environ["CHAT_MODEL"] = a.model
     if a.effort:
         os.environ["AGENT_REASONING_EFFORT"] = a.effort
-    in_q, out_q = _load(QUESTIONS, a.only), _load(OUT_OF_SCOPE, a.only)
+    in_q = _load(Path(a.questions), a.only)
+    out_q = _load(Path(a.out_of_scope), a.only) if a.out_of_scope else []
     with ThreadPoolExecutor(a.workers) as pool:  # each run opens its own connection
         results = list(pool.map(_run, in_q + out_q))
     text = report(results[:len(in_q)], results[len(in_q):])
