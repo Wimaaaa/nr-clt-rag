@@ -1,17 +1,17 @@
-Full-text normalization: 0. 30 questions; 11 paraphrase, 4 reference, 15 vocabulary
+Full-text normalization: 0. 37 questions; 13 paraphrase, 4 reference, 20 vocabulary
 
 | strategy | mode | recall@5 | MRR@10 | tokens top 5 | recall paraphrase | recall reference | recall vocabulary |
 |---|---|---|---|---|---|---|---|
-| structural | vector | 0.80 | 0.72 | 863 | 0.82 | 0.25 | 0.93 |
-| structural | fulltext | 0.40 | 0.32 | 1379 | 0.18 | 0.25 | 0.60 |
-| structural | hybrid-no-refs | 0.73 | 0.57 | 1216 | 0.64 | 0.00 | 1.00 |
-| structural | vector+refs | 0.90 | 0.84 | 862 | 0.82 | 1.00 | 0.93 |
-| structural | hybrid | 0.87 | 0.70 | 1196 | 0.64 | 1.00 | 1.00 |
-| fixed | vector | 0.80 | 0.64 | 1441 | 0.73 | 0.25 | 1.00 |
-| fixed | fulltext | 0.50 | 0.30 | 1468 | 0.27 | 0.00 | 0.80 |
-| fixed | hybrid-no-refs | 0.67 | 0.53 | 1455 | 0.64 | 0.00 | 0.87 |
-| fixed | vector+refs | 0.90 | 0.76 | 1428 | 0.73 | 1.00 | 1.00 |
-| fixed | hybrid | 0.80 | 0.66 | 1447 | 0.64 | 1.00 | 0.87 |
+| structural | vector | 0.81 | 0.73 | 870 | 0.77 | 0.25 | 0.95 |
+| structural | fulltext | 0.41 | 0.33 | 1367 | 0.15 | 0.25 | 0.60 |
+| structural | hybrid-no-refs | 0.76 | 0.58 | 1164 | 0.62 | 0.00 | 1.00 |
+| structural | vector+refs | 0.89 | 0.83 | 869 | 0.77 | 1.00 | 0.95 |
+| structural | hybrid | 0.86 | 0.68 | 1149 | 0.62 | 1.00 | 1.00 |
+| fixed | vector | 0.81 | 0.68 | 1440 | 0.69 | 0.25 | 1.00 |
+| fixed | fulltext | 0.51 | 0.31 | 1465 | 0.31 | 0.00 | 0.75 |
+| fixed | hybrid-no-refs | 0.73 | 0.56 | 1450 | 0.69 | 0.00 | 0.90 |
+| fixed | vector+refs | 0.89 | 0.79 | 1429 | 0.69 | 1.00 | 1.00 |
+| fixed | hybrid | 0.84 | 0.67 | 1444 | 0.69 | 1.00 | 0.90 |
 
 Rank of the first hit per question (`-`: not in the top 10). Columns: s = structural, f = fixed; v = vector, ft = fulltext, hn = hybrid-no-refs, vr = vector+refs, h = hybrid.
 
@@ -47,3 +47,10 @@ Rank of the first hit per question (`-`: not in the top 10). Columns: s = struct
 | nr12-who-maintains | vocabulary | 1 | 3 | 1 | 1 | 1 | 1 | - | 8 | 1 | 8 |
 | nr12-guards | paraphrase | - | - | - | - | - | - | - | - | - | - |
 | nr12-annex-viii-2-7 | reference | - | 9 | - | 1 | 1 | - | - | - | 1 | 1 |
+| clt-ctps-online | paraphrase | 1 | 8 | 2 | 1 | 2 | 1 | 2 | 1 | 1 | 1 |
+| clt-ctps-identifier | vocabulary | 1 | - | 2 | 1 | 2 | 1 | - | 4 | 1 | 4 |
+| clt-admission-not-recorded | paraphrase | - | - | - | - | - | 6 | 6 | 4 | 6 | 4 |
+| clt-typing-breaks | vocabulary | 1 | - | 3 | 1 | 3 | 1 | - | 4 | 1 | 4 |
+| nr12-rotary-plate | vocabulary | 1 | 2 | 1 | 1 | 1 | 1 | 3 | 1 | 1 | 1 |
+| nr12-rigging-plan | vocabulary | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |
+| nr12-suspended-basket | vocabulary | 2 | 1 | 1 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |

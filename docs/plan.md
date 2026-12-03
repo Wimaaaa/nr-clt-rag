@@ -68,6 +68,12 @@ inciso).
 - A question that is only a reference ("o que diz o art. 59-A?") returns the pinned chunk and
   then noise; phase 7's `get_item` covers it.
 - `ts_rank_cd` has no length normalization; normalization did not help (ADR 0008).
+- `ts_rank_cd` has no IDF: in "regras de descanso durante a datilografia", "datilografia"
+  (4 structural chunks) weighs the same as "durante" (88), and full-text misses art. 72 in
+  its top 10. Rare exact terms do not rescue full-text on this set.
+- Two-hop questions fail with structural chunks: "esquecer de registrar a data de admissão"
+  needs art. 29 (the duty) to reach art. 29-A (the fine); fixed chunks hold both and hit at
+  rank 4 to 6. Candidate for the agent's `get_item` following cited articles.
 - `nr12-guards` ("proteção nas partes que podem machucar" -> 12.5.1) fails in every
   configuration: vector returns items that presuppose guards (12.5.11, Anexo XI). Kept as a
   known miss; the answer key is not adjusted to the search.
@@ -75,14 +81,18 @@ inciso).
 - Negation is lost in full-text ("não" is a stopword); vector search still carries it.
 
 **Next (finish phase 5):**
-1. The user adds their own questions, including rare exact-term ones (standard codes such as
-   "NBR 14153", specific machine names, "CTPS"), where full-text should help. Expected refs
-   from the extracted text. Rerun and save `eval/results.md`.
-2. Decide the default search: keep hybrid, switch to vector+refs, or weight the full-text
-   list lower in RRF (e.g. 0.5). Any choice tuned on this set needs the new questions first,
-   or it is fitted to 30 self-written questions. The decision supersedes part of ADR 0007:
-   new ADR (English + `pt-br/`), and `hybrid_search` default changed accordingly.
-3. Then phase 6 (NR-10, NR-11) or phase 7 (agent), by the deadline's cut order.
+1. The user added 7 questions on 2026-12-03 (37 total; rare terms CTPS, datilografia,
+   prato rotativo, Rigging, cesto suspenso). Results in `eval/results.md`: structural
+   vector+refs 0.89 / 0.83 / 869 tokens, hybrid 0.86 / 0.68 / 1149. More questions welcome.
+2. Decide the default search: keep hybrid, switch to vector+refs, or keep full-text but
+   drop very common query terms (a document-frequency cutoff standing in for IDF). The
+   decision supersedes part of ADR 0007: new ADR (English + `pt-br/`), and `hybrid_search`
+   default changed accordingly.
+3. NR-12 extraction: Anexo XII:1 holds all of the annex's definitions in one 7175-char item
+   (split into 7 chunks with the same ref), while Anexo IV has one item per definition
+   (`Anexo IV:Controles`). Split Anexo XII definitions the same way, re-chunk and reload
+   NR-12; then `nr12-rigging-plan` stops being an easy hit.
+4. Then phase 6 (NR-10, NR-11) or phase 7 (agent), by the deadline's cut order.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
