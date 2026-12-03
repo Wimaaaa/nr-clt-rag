@@ -82,13 +82,13 @@ nr12-annex-b-01 a 36.
 ```
 
 ```text
-Lote nr10: 32 perguntas sobre a NR-10: 16 do corpo, 8 do Glossário e 8 dos anexos, cobrindo
-todos os anexos que existirem no PDF (diga num objeto extra com "source": "note" quais
-anexos você encontrou e seus títulos). Ids nr10-01 a 32.
+Lote nr10: 25 perguntas sobre a NR-10: corpo, Glossário, e todos os anexos que existirem no
+PDF (diga num objeto extra com "source": "note" quais anexos você encontrou e seus títulos).
+Ids nr10-01 a 25.
 ```
 
 ```text
-Lote nr11: 30 perguntas sobre a NR-11: 15 do corpo e 15 do Anexo I. Ids nr11-01 a 30.
+Lote nr11: 20 perguntas sobre a NR-11: corpo e Anexo I, metade em cada. Ids nr11-01 a 20.
 ```
 
 ```text

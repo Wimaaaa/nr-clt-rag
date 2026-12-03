@@ -57,7 +57,7 @@ absent). Reload the changed sources and rerun both evaluations.
 
 **Part B: external answer key.** The user generates questions with ChatGPT from the raw
 files, following `eval/external/PROMPT.md`, and saves them as `eval/external/*.jsonl`
-(about 210 questions; format in that file). `python -m src.eval.external`:
+(about 190 questions; format in that file). `python -m src.eval.external`:
 1. Checks every `evidence.quote` against the extracted items (normalized whitespace, line-end
    hyphens, case, quotes and dashes; fuzzy match with a reported score). Classes: `found`
    (the ref we hold matches `location`), `found-elsewhere` (quote found under another ref:
