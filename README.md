@@ -1,7 +1,8 @@
 # nr-clt-rag
 
-A question-answering assistant over Brazilian labour law (CLT) and workplace safety standards
-(NR-12; NR-10 and NR-11 next). Each answer cites the provision it rests on, and the citations
+A question-answering assistant over Brazilian labour law (CLT) and three workplace safety
+standards: NR-10 (electricity), NR-11 (materials handling) and NR-12 (machinery). Each answer
+cites the provision it rests on, and the citations
 are checked in code against the passages that were actually retrieved. When the indexed text
 does not cover a question, the assistant refuses.
 
@@ -33,15 +34,24 @@ O Anexo X também dispensa da parada de emergência as máquinas que não tenham
 citado entre seus requisitos específicos. [NR-12, Anexo X, item 1.3]
 ```
 
+```text
+$ python -m src.agent.graph "qual a distância da zona de risco numa instalação de 13,8 kV?"
+
+Para uma instalação de **13,8 kV**, a tensão está na faixa de **10 a menos de 15 kV**: o raio
+da **zona de risco é 0,38 m** a partir da parte energizada; o da zona controlada é 1,38 m.
+[NR-10, Anexo II]
+```
+
 The last sentence of the second answer comes from the annex's general provisions, which no
-search for "prato rotativo" returns. How it gets there is described under
-[The agent](#the-agent).
+search for "prato rotativo" returns ([The agent](#the-agent)). The third reads a table that
+the PDF stores one cell per line, rebuilt at extraction ([Ingestion](#ingestion)).
 
 ## Results
 
-39 evaluation questions with expected provisions taken from the extracted text (13 paraphrase,
-20 using the law's own vocabulary, 4 naming a reference, 1 whose answer is not in the corpus,
-1 that depends on an annex's general provisions), plus 5 out-of-scope questions. Method in
+55 evaluation questions with expected provisions taken from the extracted text (19
+paraphrase, 28 using the law's own vocabulary, 6 naming a reference, 1 whose answer is not in
+the corpus, 1 that depends on an annex's general provisions; 23 CLT, 16 NR-12, 10 NR-10, 6
+NR-11), plus 5 out-of-scope questions. Method in
 [ADR 0008](docs/adr/0008-retrieval-evaluation.md); full tables in
 [`eval/results.md`](eval/results.md) and [`eval/agent_results.md`](eval/agent_results.md).
 
@@ -50,32 +60,38 @@ alternatives:
 
 | chunking | search | recall@5 | MRR@10 | tokens in top 5 |
 |---|---|---|---|---|
-| **structural** | **vector + reference shortcut** | **0.87** | **0.82** | **831** |
-| structural | hybrid (vector + full-text, RRF) | 0.85 | 0.67 | 1114 |
-| structural | vector only | 0.79 | 0.72 | 832 |
-| structural | full-text only | 0.41 | 0.32 | 1352 |
-| fixed 1000 chars | vector + reference shortcut | 0.87 | 0.76 | 1429 |
+| **structural** | **vector + reference shortcut** | **0.91** | **0.83** | **764** |
+| structural | hybrid (vector + full-text, RRF) | 0.89 | 0.69 | 1054 |
+| structural | vector only | 0.82 | 0.73 | 752 |
+| structural | full-text only | 0.44 | 0.31 | 1346 |
+| fixed 1000 chars | vector + reference shortcut | 0.91 | 0.77 | 1432 |
 
-**Agent** (`gpt-6-luna`, low reasoning effort), on the same 39 questions:
+**Agent** (`gpt-6-luna`, low reasoning effort), on the same 55 questions:
 
 | retrieved | cited | invalid citations | out of scope refused | model calls / question | USD / question | s / question |
 |---|---|---|---|---|---|---|
-| 0.97 | 0.97 | 0 | 5 / 5 | 1.2 | 0.0004 | 3.3 |
+| 0.98 | 0.98 | 0 | 4 / 5 | 1.1 | 0.0004 | 3.5 |
 
 *Retrieved*: an expected provision was among the passages the agent read. *Cited*: an
-expected provision is among the answer's valid citations.
+expected provision is among the answer's valid citations. The fifth out-of-scope question
+(NR-6, not indexed) was refused in its own words, which the metric does not count; rerun, it
+gave the fixed refusal.
 
 What these numbers say and do not say:
 
-- Structural chunks match fixed windows on recall and win on rank (MRR 0.82 against 0.76)
-  with 40 % fewer tokens per answer.
+- Structural chunks match fixed windows on recall and win on rank (MRR 0.83 against 0.77)
+  with about half the tokens per answer.
 - Hybrid search lost to vector search. Postgres `ts_rank_cd` has no IDF: in "regras de
   descanso durante a datilografia", "datilografia" (4 chunks) weighs the same as "durante"
   (88), and RRF rewards chunks both lists agree on, which pushed right answers down
   ([ADR 0009](docs/adr/0009-default-search-vector-and-shortcut.md)). BM25 is not available on
   the free Supabase plan.
-- 39 questions is a small set: one question moves recall by 0.026. The agent figures are one
-  run per question; model output varies between runs (three full runs cited 0.95, 0.97, 0.97).
+- 55 questions is a small set: one question moves recall by 0.018, and two runs of the same
+  search have differed by one question. The agent figures are one run per question; model
+  output varies between runs.
+- The 16 NR-10 and NR-11 questions were written after reading the extracted text, and all hit
+  in the top 5; questions written by someone who has not read it are harder (several of the
+  user's 9 CLT and NR-12 questions exposed real misses).
 
 ## How it works
 
@@ -97,13 +113,23 @@ flowchart LR
   the index would let the model quote a repealed rule with a valid-looking citation, so the
   extractor drops them, along with fully repealed articles and lapsed provisional-measure
   stamps.
+- **One extractor for three NR PDFs** ([ADR 0011](docs/adr/0011-nr-extraction-across-pdfs.md)).
+  The PDFs lay out the same kind of text differently: lists inside items that restart at 1,
+  revoked items still printed, a glossary in the body, a table emitted one cell per line, page
+  numbers inside sentences. A number counts as an item only if it can follow the previous
+  one; revoked items are dropped; the table is rebuilt one self-describing row per voltage
+  range. After each change NR-12 is re-extracted and diffed, which caught several rules that
+  fixed one PDF and broke another, and three NR-12 definitions the first extractor had been
+  dropping without a trace.
 - **Structural chunking** ([ADR 0003](docs/adr/0003-structural-chunking.md)): one chunk per
   NR item or CLT article, so every chunk maps to a citable reference. Short items merge into
   their parent; long ones split by alínea or parágrafo, repeating the caput in each part. The
   embedded text carries the hierarchy path ("NR-12 > Anexo X - Máquinas para fabricação de calçados e afins > Máquina prato
   rotativo (dublar)"), which
-  tells the vector what an item like "10.1" is about. A fixed-size baseline (1000 characters,
-  120 overlap) is loaded alongside for comparison.
+  tells the vector what an item like "10.1" is about. Upper-case titles go to sentence case
+  first: "o que é um cesto suspenso?" scored 0.531 against "CESTO SUSPENSO: ..." and 0.598
+  against "Cesto suspenso: ...", rank 13 against rank 1. A fixed-size baseline (1000
+  characters, 120 overlap) is loaded alongside for comparison.
 - **Every paid model call goes through a ledger** with registered prices and a spending cap
   ([ADR 0006](docs/adr/0006-usage-ledger-and-spending-cap.md)). Loading the whole CLT costs
   about USD 0.007; the whole project has spent under USD 1.
@@ -164,7 +190,15 @@ graph in `src/agent/graph.py`.
   sets the fine for paying below the minimum wage in "cinquenta e dois mil cruzeiros", and its
   chapter still speaks of regional minimum wages that the 1988 Constitution unified. The
   agent quotes it with a note on the currency; nothing flags such provisions in the index.
-- **Repealed articles are not indexed**, so "was art. X repealed?" cannot be answered.
+- **Repealed articles are not indexed**, so "was art. X repealed?" cannot be answered. A
+  definition can outlive its rule: NR-10 item 10.14.1 (direito de recusa) was revoked in 2019
+  and the rule now lives in NR-01, which is not indexed, but the NR-10 glossary still defines
+  "Direito de Recusa", and the agent answers from that definition.
+- **Similar rules in different standards compete.** "Operador de empilhadeira precisa de
+  cartão de identificação?" ranks NR-12 12.16.10 (self-propelled machines) above NR-11 11.1.6
+  (motorised transport equipment); both are retrieved, and the answer has to tell them apart.
+- **The NR extractor has one named exception per unusual annex** (the NR-10 table and
+  training curricula). A new NR needs the same inspection.
 - **Retrieval misses are real.** "Proteção nas partes que podem machucar" (expected: NR-12
   item 12.5.1) fails in every configuration: vector search returns items that presuppose
   guards. Two-hop questions depend on the model following "Citado por".
@@ -200,11 +234,10 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ o
 cp .env.example .env                       # DATABASE_URL, OPENAI_API_KEY, BUDGET_USD
 python -m scripts.apply_schema
 python -m src.ingest.download
-python -m src.ingest.extract_nr NR-12
+python -m src.ingest.extract_nr NR-10 NR-11 NR-12
 python -m src.ingest.extract_clt
-python -m src.ingest.chunk NR-12 CLT
-python -m src.index.load NR-12
-python -m src.index.load CLT
+python -m src.ingest.chunk NR-10 NR-11 NR-12 CLT
+python -m src.index.load NR-10             # then NR-11, NR-12, CLT
 python -m src.agent.graph                  # interactive; or pass a question, --trace
 python -m src.eval.run                     # retrieval evaluation
 python -m src.eval.agent_run               # agent evaluation

@@ -9,6 +9,11 @@ DISPLAY = {
     ("NR-12", "Anexo XII:1:Eslinga, linga ou lingada"): "Anexo XII, item 1, Eslinga, linga ou lingada",
     ("NR-12", "Anexo XII:1:Plano de movimentação de carga (Plano de Rigging)"):
         "Anexo XII, item 1, Plano de movimentação de carga (Plano de Rigging)",
+    ("NR-12", "Anexo XII:Cesto suspenso"): "Anexo XII, Cesto suspenso",
+    ("NR-10", "Glossário:Extra-Baixa Tensão (EBT)"): "Glossário, Extra-Baixa Tensão (EBT)",
+    ("NR-10", "Anexo II"): "Anexo II",                  # annex with no numbered items
+    ("NR-10", "Anexo III:1"): "Anexo III, item 1",
+    ("NR-11", "Anexo I:3.1.1.1.1.1"): "Anexo I, item 3.1.1.1.1.1",
 }
 
 

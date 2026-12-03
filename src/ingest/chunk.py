@@ -64,7 +64,9 @@ def _content(item: dict) -> str:
 
 def _context(item: dict, source: dict) -> list[str]:
     path = [source["title"]]
-    if item["block"] != BODY:
+    if item["block"] == item["block_title"]:  # NR-10 "Glossário", a block with no own title
+        path.append(item["block"])
+    elif item["block"] != BODY:
         path.append(f"{item['block']} - {item['block_title'].capitalize()}")
         if item["section_title"] and item["section_title"].lower() != item["block_title"].lower():
             path.append(item["section_title"])
@@ -238,7 +240,8 @@ def _nr_document(source_id: str) -> list[tuple[list[str], str, list[str]]]:
     for item in _items(source_id):
         headers = []
         if item["block"] != block and item["block"] != BODY:
-            headers.append(f"{item['block'].upper()} - {item['block_title']}")
+            headers.append(item["block"].upper() if item["block"] == item["block_title"]
+                           else f"{item['block'].upper()} - {item['block_title']}")
         if item["section_title"] != section and item["section_title"]:
             headers.append(item["section_title"])
         block, section = item["block"], item["section_title"]

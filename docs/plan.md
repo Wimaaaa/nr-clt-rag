@@ -21,13 +21,46 @@ inciso).
 | 3. CLT | extraction, chunking by article, load | 0003, 0004 | done |
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
 | 5. Evaluation | `eval/questions.jsonl` (39), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
-| 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
+| 6. NR-10 and NR-11 | extraction with `extract_nr`, load, 16 evaluation questions | 0003, 0004, 0011 | done |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
-| 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
+| 8. Publication | README with diagram, metrics and limitations; public repository | — | README done; repository still private |
 
-## State on 2026-12-03, end of phase 7
+## State on 2026-12-03, end of phases 8 (README) and 6
 
 **Verified:**
+- README for publication (`README.md`): three real answers (férias, prato rotativo, zona de
+  risco 13,8 kV), retrieval and agent tables, ingestion and agent diagrams (Mermaid),
+  limitations, the NotebookLM comparison, how to run. Git history checked for secrets before
+  publishing: no `.env`, keys or raw sources were ever committed. Making the repository
+  public is left to the user (no `gh` here; outward-facing). No LICENSE file yet.
+- NR-10 and NR-11 loaded (ADR 0011). One extractor for the three PDFs: a number starts an
+  item only if it can follow the previous one (`_follows`); titles and subtitles need their
+  first child next; revoked items with printed text are dropped (10.13.1, 10.14.1, 10.14.5,
+  11.2.6); page numbers only at a page edge and close to the page's own number; sentences
+  cut by a page break rejoined; body glossary as block `Glossário` (`Glossário:<term>`);
+  unnumbered annex as `Anexo II`; NR-10 Anexo III one item per course (`WHOLE_SECTIONS`);
+  NR-10 table of radii rebuilt as self-describing rows (`_table_rows`); upper-case titles
+  and terms in sentence case. NR-10: 130 items, 125 structural / 43 fixed chunks. NR-11:
+  127 items, 113 / 34.
+- NR-12 re-extracted with the same extractor and diffed against the previous output after
+  every change: only improvements (≤ signs in Anexo I QUADRO I, stray page number gone,
+  28 page-cut items rejoined, legends one entry per line, Anexo XII titles in sentence case,
+  and the Anexo XII definitions cesta aérea / cesto acoplado / cesto suspenso, silently
+  dropped before, now indexed). 1054 items, 1024 structural / 396 fixed chunks. Reloaded.
+- Upper case hurts embeddings: "o que é um cesto suspenso?" scored 0.531 cosine against
+  "CESTO SUSPENSO: ..." and 0.598 against "Cesto suspenso: ..."; rank 13 -> 1.
+- `citations.to_ref` maps "Glossário, <term>" back to its ref (for `GetItem`);
+  `tests/test_citations.py` covers the new label forms.
+- Evaluation: 55 questions (16 new on NR-10/NR-11: tables, glossary, curricula, revoked-free
+  text, references to an annex without items). Default search recall@5 0.91, MRR@10 0.83,
+  764 tokens; the 39 earlier questions unchanged at 0.87 / 0.82. Agent: retrieved 0.98,
+  cited 0.98, 0 invalid citations, 1.1 calls, USD 0.0004 and 3.5 s per question; out of
+  scope 4/5 (the NR-6 question refused in its own words; rerun, fixed refusal).
+  `oos-nr10-grounding` moved into the answer key as `nr10-grounding`; new out-of-scope
+  question `oos-nr35-height`.
+- Run-to-run variation: the first retrieval evaluation right after a reload gave 0.85 / 0.81
+  on the 39 earlier questions; four later runs gave 0.87 / 0.82, with top-5 tokens moving
+  834 to 840. A one-question difference between two runs is not a signal.
 - Agent (ADR 0010): `python -m src.agent.graph ["pergunta"] [--trace]`. LangGraph graph
   retrieve -> model <-> tools -> finish; `gpt-6-luna` via the Responses API, low reasoning
   effort. First search with the literal question, k = 10; tools `SearchPassages` (k = 5) and
@@ -36,11 +69,10 @@ inciso).
   alínea/inciso is valid through its parent; an answer with no valid citation becomes the
   refusal.
 - Agent evaluation (`python -m src.eval.agent_run --save eval/agent_results.md`, about
-  USD 0.02 and 1 minute per run with luna): 39 questions + 5 out of scope
-  (`eval/out_of_scope.jsonl`). Retrieved 0.97, cited 0.97, 0 invalid citations, 0 forbidden
-  content, 4/5 to 5/5 refusals, 1.2 model calls, USD 0.0004 and 3.3 s per question; only
-  steady miss `nr12-guards` (retrieval). An optional `forbid` regex per question marks
-  content the answer must not contain.
+  USD 0.025 and 1 minute per run with luna): 55 questions + 5 out of scope
+  (`eval/out_of_scope.jsonl`); figures in the phase 6 bullet above. Only steady miss
+  `nr12-guards` (retrieval). An optional `forbid` regex per question marks content the
+  answer must not contain.
 - Annex general provisions (ADR 0010): when passages come from Anexo VI, VII, VIII or X, the
   annex's first section (general provisions) is appended at answer time
   (`tools.annex_general`). Anexo X, item 1.3 (machines without an emergency-stop requirement
@@ -54,7 +86,7 @@ inciso).
   mil cruzeiros"), but wrote "50 a 2.000 cruzeiros": it read "cinquenta e dois mil" as
   "cinquenta a dois mil". Its source view keeps the four versions of art. 120, struck ones
   marked `~~`. A correct citation with a wrong claim, the same limit our citation check has.
-  Material for the README: NotebookLM as a baseline, long context against RAG.
+  Written up in the README ("Comparison with NotebookLM").
 - Default chat model is `gpt-6-luna` (ADR 0010, decided by the user on 2026-12-03): three
   full runs cited 0.95 / 0.97 / 0.97 against 0.95 / 0.95 for `gpt-5.4-mini`, 0 invalid
   citations and 5/5 refusals in all; without cache about USD 0.00035 per model call against
@@ -64,20 +96,18 @@ inciso).
 - `python -m src.agent.graph` with no question opens an interactive prompt.
 - NR-12 Anexo XII item 1 split into 38 definitions (`Anexo XII:1:<term>`, section
   "Definições"; bullets kept with their term, a page-wrapped line rejoined, the "Figura 1"
-  caption dropped). 1051 items; 1021 structural and 395 fixed chunks loaded. Default search
-  unchanged (recall@5 0.89, MRR@10 0.83) with fewer tokens (869 -> 847); fewer long chunks
-  also freed full-text slots for CLT questions. `nr12-rigging-plan` now expects the specific
-  definition.
+  caption dropped). Item and chunk counts in the phase 6 bullet above. `nr12-rigging-plan`
+  expects the specific definition.
 - Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-6-luna` (0.10 / 0.50 / 0.01)
   and `gpt-5.4-mini` (0.75 / 4.50 / 0.075) registered, both checked by the user on
-  2026-12-03. USD 0.61 spent in total, almost all of it on this session's agent runs.
-- Evaluation (ADR 0008): `eval/questions.jsonl` has 39 questions (13 paraphrase, 20
-  vocabulary, 4 reference, 1 absent, 1 annex-general; 9 from the user), expected refs
-  checked against the extracted text. `python -m src.eval.run --save eval/results.md` runs
-  10 configurations in about a minute for one embedding call. Structural vector+refs:
-  recall@5 0.87, MRR@10 0.82, 831 tokens (the annex-general question misses by design;
-  37 questions: 0.89 / 0.83 / 869); hybrid 0.86 / 0.68 / 1149; structural beats fixed on MRR
-  and tokens. `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
+  2026-12-03. About USD 0.69 spent in total, almost all of it on agent evaluation runs.
+- Evaluation (ADR 0008): `eval/questions.jsonl` has 55 questions (19 paraphrase, 28
+  vocabulary, 6 reference, 1 absent, 1 annex-general; 23 CLT, 16 NR-12, 10 NR-10, 6 NR-11;
+  9 from the user, none on NR-10/NR-11), expected refs checked against the extracted text.
+  `python -m src.eval.run --save eval/results.md` runs 10 configurations in about a minute
+  for one embedding call. Structural vector+refs: recall@5 0.91, MRR@10 0.83, 764 tokens;
+  hybrid 0.89 / 0.69 / 1054; structural beats fixed on MRR (0.77) and tokens (1432).
+  `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
 - Default search is vector + exact-reference shortcut (ADR 0009): `DEFAULT_MODE = "vector"`
   in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
   comparison; `search()` accepts a precomputed `vector` and `ft_norm`.
@@ -153,16 +183,16 @@ tests on 2026-12-03):**
   happened once with `gpt-6-luna`.
 
 **Next:**
-1. Phase 8 (publication) before phase 6: README with diagram (the agent graph and the
-   ingestion pipeline), the metrics of ADR 0009 and 0010, limitations (including the
-   answer limitations above), the NotebookLM comparison, and an example
-   answer; then make the repository public. The deadline's cut order drops NR-10/NR-11 first.
-2. Phase 6 if time remains: `extract_nr NR-10 NR-11`, inspect (counts per block, largest
-   and smallest items, a definitions list like Anexo XII's), chunk, load. The refusal and
-   the agent's source list read from `sources`, so they follow automatically; add a few
-   NR-10/NR-11 questions and move `oos-nr10-grounding` into the answer key.
-3. More evaluation questions are welcome at any time; rerun and save `eval/results.md`
-   and `eval/agent_results.md`.
+1. Finish phase 8 (user): read the README as rendered on GitHub (Mermaid diagrams), choose a
+   license, push (`main` is many commits ahead of `origin`), make the repository public.
+2. NR-10/NR-11 questions written by the user, without reading the extracted text first: the
+   16 current ones were written after reading it and all hit in the top 5.
+3. `data/sources.json` gives NR-10 `valid_until` 2027-05-31: find the text that replaces it
+   and plan its load before that date.
+4. Out-of-scope metric: count a refusal in other words (for example, no valid citation and
+   no claim) instead of matching the fixed text.
+5. Answer limitations above (values outside the corpus, superseded provisions) after the
+   deadline.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
@@ -185,6 +215,25 @@ tests on 2026-12-03):**
 - The VS Code MSSQL extension flags `sql/*.sql` as T-SQL errors; the files are PostgreSQL.
 - `data/interim/` still holds `chunks-nr-12-estrutural.jsonl` and `chunks-nr-12-fixo.jsonl`
   from before the English rename; they are obsolete and can be deleted.
+- `extract_nr.py` rules written for one PDF broke another three times in phase 6 (bare
+  numbers dropped from an NR-12 table, a length-only title rule, a short-line subtitle rule
+  that swallowed page-broken NR-12 items). Diff NR-12 after every change (below).
+
+**NR diagnostic (run after every change to `extract_nr.py`):** copy
+`data/interim/nr-12.jsonl` aside, re-extract, then compare by ref:
+
+```python
+import json, sys
+old = {json.loads(l)["ref"]: json.loads(l) for l in open(sys.argv[1], encoding="utf-8")}
+new = {json.loads(l)["ref"]: json.loads(l) for l in open("data/interim/nr-12.jsonl", encoding="utf-8")}
+print("gone:", [r for r in old if r not in new], "new:", [r for r in new if r not in old])
+for r in (r for r in old if r in new and old[r] != new[r]):
+    same_words = old[r]["text"].replace("\n", " ") == new[r]["text"].replace("\n", " ")
+    print(r, [k for k in old[r] if old[r][k] != new[r][k]], "(line breaks only)" if same_words else "")
+```
+
+Expected today: nothing gone, nothing new, no change. For NR-10/NR-11 check counts per block,
+largest and smallest items, duplicates, and lines that end mid-sentence.
 
 **CLT diagnostic (run after every change to `extract_clt.py`):**
 
@@ -208,7 +257,8 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and do phase 8 (README for publication),
-then phase 6 (NR-10 and NR-11) if time remains. Explain the decisions as you go, in
-Portuguese; I want to learn chunking and search hands-on.
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. I wrote NR-10/NR-11 questions in
+eval/questions.jsonl (or: help me write them); check their expected refs against the
+extracted text, rerun both evaluations, and update the README numbers. Explain the decisions
+as you go, in Portuguese; I want to learn chunking and search hands-on.
 ```

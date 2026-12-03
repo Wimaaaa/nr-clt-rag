@@ -38,7 +38,7 @@ def to_ref(text: str) -> str:
     m = re.match(r"^(Anexo [IVXL]+), item (\d+(?:\.\d+)*)(?:, (.+))?$", text)
     if m:
         return f"{m[1]}:{m[2]}" + (f":{m[3]}" if m[3] else "")
-    m = re.match(r"^(Anexo [IVXL]+), (.+)$", text)
+    m = re.match(r"^(Anexo [IVXL]+|Glossário), (.+)$", text)  # glossary term (NR-10 body)
     if m:
         return f"{m[1]}:{m[2]}"
     m = re.match(r"^item (\d+(?:\.\d+)*)$", text)

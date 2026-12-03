@@ -21,3 +21,4 @@ Para mudar uma decisão, escreva uma ADR nova e marque a antiga como "substituí
 | [0008](0008-avaliacao-da-busca.md) | Avaliação da busca por refs esperadas, recall@5 e MRR@10 | aceita |
 | [0009](0009-busca-padrao-vetor-e-atalho.md) | Busca padrão é vetor + atalho por referência exata, sem full-text | aceita |
 | [0010](0010-agente-busca-primeiro-citacoes-verificadas.md) | Agente com grafo de busca primeiro, duas ferramentas e citações verificadas | aceita |
+| [0011](0011-extracao-de-nr-em-varios-pdfs.md) | Um extrator de NR para três PDFs: numeração verificada em sequência, formas de anexo, caixa de frase | aceita |

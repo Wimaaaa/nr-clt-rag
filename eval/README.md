@@ -9,8 +9,8 @@ has no chunk.
 |---|---|
 | `id` | short unique name |
 | `question` | as a user would type it (accents optional, colloquial is fine) |
-| `expected` | refs that answer it, exactly as in `metadata.refs` (`art. 59`, `art. 59, § 2º`, `12.1.4`, `Anexo VIII:2.7`), at the most specific level that answers; a result counts as a hit if any of its refs is in this list (equality, children do not count) |
-| `source` | `CLT` or `NR-12` (later NR-10, NR-11) |
+| `expected` | refs that answer it, exactly as in `metadata.refs` (`art. 59`, `art. 59, § 2º`, `12.1.4`, `Anexo VIII:2.7`, `Glossário:Zona Controlada`, `Anexo II` for an annex with no numbered items), at the most specific level that answers; a result counts as a hit if any of its refs is in this list (equality, children do not count) |
+| `source` | `CLT`, `NR-10`, `NR-11` or `NR-12` |
 | `kind` | `paraphrase` (words differ from the law), `vocabulary` (uses the law's words), `reference` (names a provision) |
 | `note` | why the question is interesting, optional |
 

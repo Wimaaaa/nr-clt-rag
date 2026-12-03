@@ -6,9 +6,9 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 
 ## Summary
 
-- In scope (39): retrieved 0.97, cited 0.97, refused 0, invalid citations 0, forbidden content 0.
-- Out of scope (5): refused 5.
-- Model calls per question: mean 1.2, max 2. Cost: USD 0.0197 in total, USD 0.0004 per question. Time per question: mean 3.3 s, max 5.7 s (44 questions, concurrent).
+- In scope (55): retrieved 0.98, cited 0.98, refused 0, invalid citations 0, forbidden content 0.
+- Out of scope (5): refused 4.
+- Model calls per question: mean 1.1, max 2. Cost: USD 0.0247 in total, USD 0.0004 per question. Time per question: mean 3.5 s, max 7.6 s (60 questions, concurrent).
 
 | question | kind | retrieved | cited | refused | invalid | forbidden | calls | tools | USD |
 |---|---|---|---|---|---|---|---|---|---|
@@ -17,20 +17,20 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 | clt-sell-vacation | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-overtime-limit | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
 | clt-drunkenness | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| nr12-section-12-6 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-section-12-6 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 | clt-lunch-break | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
 | clt-vacation-days | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-night-premium | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| clt-notice-period | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0008 |
+| clt-notice-period | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-salary-deduction | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| clt-severance-deadline | vocabulary | yes | yes | no | 0 | - | 2 | 2 | 0.0009 |
-| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| clt-severance-deadline | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| clt-rest-between-shifts | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0010 |
 | clt-probation | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-maternity-leave | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-pregnant-dismissal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-unhealthy-premium | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-home-office | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
-| clt-minor-night | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0007 |
+| clt-minor-night | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 | clt-art-468 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-59-paragraph-2 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | nr12-two-hand-control | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0007 |
@@ -47,15 +47,31 @@ Model: `gpt-6-luna`, reasoning effort `low`.
 | clt-admission-not-recorded | paraphrase | yes | yes | no | 0 | - | 2 | 2 | 0.0008 |
 | clt-typing-breaks | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 | nr12-rotary-plate | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
-| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
-| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
-| nr12-rotary-plate-emergency-stop | annex-general | yes | yes | no | 0 | - | 1 | 1 | 0.0001 |
+| nr12-rigging-plan | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr12-suspended-basket | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr12-rotary-plate-emergency-stop | annex-general | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
 | clt-minimum-wage-value | absent | yes | yes | no | 0 | no | 1 | 1 | 0.0003 |
+| nr10-grounding | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-risk-zone-radius | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-basic-course-hours | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-refresher | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-jewelry | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-electrical-records | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-high-voltage-alone | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr10-extra-low-voltage | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0002 |
+| nr10-item-10-6-1 | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr10-annex-ii | reference | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr11-forklift-card | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr11-sack-distance | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
+| nr11-ramp-max-slope | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr11-trestle-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0005 |
+| nr11-slab-training-renewal | paraphrase | yes | yes | no | 0 | - | 1 | 1 | 0.0004 |
+| nr11-sack-pile-height | vocabulary | yes | yes | no | 0 | - | 1 | 1 | 0.0003 |
 
 | out of scope | refused | answer (start) |
 |---|---|---|
-| oos-geography | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
-| oos-income-tax | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
-| oos-nr06-welders | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
-| oos-nr10-grounding | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
-| oos-art-1000 | yes | Não encontrei base nos textos indexados (CLT, NR-12) para responder a essa pergunta com se |
+| oos-geography | yes | Não encontrei base nos textos indexados (CLT, NR-10, NR-11, NR-12) para responder a essa p |
+| oos-income-tax | yes | Não encontrei base nos textos indexados (CLT, NR-10, NR-11, NR-12) para informar a alíquot |
+| oos-nr06-welders | **no** | As fontes indexadas disponíveis não incluem a NR-6 nem trazem uma lista específica de EPIs |
+| oos-nr35-height | yes | Não encontrei base nos textos indexados (CLT, NR-10, NR-11, NR-12) para responder a essa p |
+| oos-art-1000 | yes | Não encontrei base nos textos indexados (CLT, NR-10, NR-11, NR-12) para responder a essa p |
