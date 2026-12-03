@@ -51,8 +51,13 @@ def _items(source: str) -> list[dict]:
 
 
 def _content(item: dict) -> str:
-    """Citable text of the item, with its number in front (glossary text starts with the term)."""
-    if item["text"].startswith(item["number"]):
+    """Citable text of the item, with its number in front.
+
+    Glossary text ("Anexo IV:Ação positiva") and definitions ("Anexo XII:1:Berço") already
+    start with the term.
+    """
+    term = item["number"].split(":")[-1]
+    if item["text"].startswith(term):
         return item["text"]
     return f"{item['number']} {item['text']}"
 

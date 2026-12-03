@@ -115,14 +115,21 @@ def lookup(conn, rq: RefQuery, strategy: str = "structural",
             return [Result(*row) for row in rows]
     if rq.descendants:
         # "12.6" is a section heading with no chunk of its own; its items are "12.6.x".
-        sep = ":" if rq.refs[-1].startswith("Anexo") and ":" not in rq.refs[-1] else "."
+        # An annex's items are "Anexo XII:x"; a definitions item's are "Anexo XII:1:<term>".
+        ref = rq.refs[-1]
+        if not ref.startswith("Anexo"):
+            patterns = [ref + ".%"]
+        elif ":" not in ref:
+            patterns = [ref + ":%"]
+        else:
+            patterns = [ref + ".%", ref + ":%"]
         rows = conn.execute(
             f"""select {_COLUMNS} from chunks
                 where strategy = %s {where} and exists (
                     select 1 from jsonb_array_elements_text(metadata->'refs') r
-                    where r like %s)
+                    where r like any(%s))
                 order by source, position limit {int(limit)}""",
-            [strategy, *extra, rq.refs[-1] + sep + "%"]).fetchall()
+            [strategy, *extra, patterns]).fetchall()
         return [Result(*row) for row in rows]
     return []
 

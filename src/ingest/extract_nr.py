@@ -2,7 +2,8 @@
 
 Usage: python -m src.ingest.extract_nr NR-12 [NR-10 NR-11]
 
-One JSONL line per item ("12.6.1", "Anexo VIII:1.1", "Anexo IV:Ação positiva"), with clean
+One JSONL line per item ("12.6.1", "Anexo VIII:1.1", "Anexo IV:Ação positiva",
+"Anexo XII:1:Berço" for a definition inside a numbered item), with clean
 text. Merging and splitting items is the chunker's job, not this step's.
 
 How the PDF text is laid out:
@@ -27,7 +28,8 @@ RE_ITEM = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S.*)$", re.S)
 RE_AMENDMENT = re.compile(
     r"\s*\((?:Alterad[oa]|Incluíd[oa]|Inserid[oa]|Revogad[oa]|Redação dada)[^)]*\)", re.S)
 RE_GLOSSARY_TERM = re.compile(r"^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^:]{1,80}):\s")
-RE_LOGICAL_BREAK = re.compile(r"^(?:[a-z]\)|[IVXL]+\s*[-–]|•)")  # alínea, inciso, bullet
+RE_FIGURE = re.compile(r"^Figura\s+\d+\s*[:.–-]")
+RE_LOGICAL_BREAK =re.compile(r"^(?:[a-z]\)|[IVXL]+\s*[-–]|•)")  # alínea, inciso, bullet
 TITLE_MAX = 110  # characters; above this a first-level item is a requirement, not a title
 BODY = "body"
 
@@ -182,11 +184,47 @@ def extract(standard: str, pdf_path) -> list[Item]:
         if items and items[-1].block == block:
             items[-1].lines.extend(lines)
 
+    items = _split_definitions(items)
     for item in items:
         text = "\n".join(item.lines)
         item.amendments = [a.strip(" ()\n") for a in RE_AMENDMENT.findall(text)]
         item.lines = RE_AMENDMENT.sub("", text).split("\n")
     return items
+
+
+def _split_definitions(items: list[Item]) -> list[Item]:
+    """One item per definition in a numbered definitions list ("Anexo XII:1:Berço").
+
+    "1. Para fins deste Anexo, consideram-se as seguintes definições:" followed by terms is a
+    single numbered item in the source, but each definition is its own unit of meaning (like
+    the Anexo IV glossary). The number keeps the parent ("1:Berço") so the citation is still
+    "Anexo XII, item 1". The opening sentence becomes the section title. Bullets ("• Liner/Cuba
+    condutiva: ...") stay with their definition; figure captions are dropped (the figure is not
+    extracted, and the caption would attach to whichever definition came last). Page is the
+    list's first page: per-line pages are not tracked.
+    """
+    out = []
+    for item in items:
+        head, *rest = item.lines
+        if not (head.rstrip().endswith("definições:")
+                and sum(bool(RE_GLOSSARY_TERM.match(l)) for l in rest) >= 2):
+            out.append(item)
+            continue
+        definitions: list[Item] = []
+        for line in rest:
+            if RE_FIGURE.match(line):
+                continue
+            t = RE_GLOSSARY_TERM.match(line)
+            if t:
+                definitions.append(Item(item.standard, item.block, item.block_title,
+                                        f"{item.number}:{t.group(1).strip()}", "Definições",
+                                        item.page, [line]))
+            elif line.startswith("•") and definitions:
+                definitions[-1].lines.append(line)
+            elif definitions:  # a line wrapped across a page break
+                definitions[-1].lines[-1] = _join(definitions[-1].lines[-1], line)
+        out += definitions
+    return out
 
 
 def main(standards: list[str]) -> None:
