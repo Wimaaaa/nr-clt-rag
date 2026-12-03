@@ -46,12 +46,8 @@ create table if not exists chunks (
     unique (strategy, source, position)
 );
 
--- Partial vector indexes, one per strategy: HNSW filters after finding neighbours, so an
--- index that already contains only the right strategy avoids losing results.
-create index if not exists chunks_emb_structural_hnsw on chunks
-    using hnsw (embedding vector_cosine_ops) where strategy = 'structural';
-create index if not exists chunks_emb_fixed_hnsw on chunks
-    using hnsw (embedding vector_cosine_ops) where strategy = 'fixed';
+-- No vector index: search is exact (ADR 0013). At a few thousand rows a full scan takes
+-- about 15 ms; the approximate HNSW index lost expected chunks from the top 10.
 
 create index if not exists chunks_tsv_gin    on chunks using gin (tsv);
 create index if not exists chunks_source_ref on chunks (strategy, source, ref);

@@ -1,6 +1,6 @@
 # ADR 0005: Partial HNSW index per strategy, with iterative scan
 
-- **Status:** accepted
+- **Status:** superseded by [0013](0013-exact-vector-search.md)
 - **Date:** 2026-12-02
 
 ## Context

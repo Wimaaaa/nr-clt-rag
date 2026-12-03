@@ -1,6 +1,6 @@
 # ADR 0005: Índice HNSW parcial por estratégia, com varredura iterativa
 
-- **Status:** aceita
+- **Status:** substituída pela [0013](0013-busca-vetorial-exata.md)
 - **Data:** 2026-12-02
 
 ## Contexto

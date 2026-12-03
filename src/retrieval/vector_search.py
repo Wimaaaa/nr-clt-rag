@@ -46,10 +46,8 @@ def embed_question(question: str) -> np.ndarray:
 
 def search_vector(conn, vector: np.ndarray, strategy: str = "structural",
                   sources: list[str] | None = None, k: int = 20) -> list[Result]:
-    # HNSW returns ef_search neighbours and only then applies the WHERE on source.
-    # With iterative_scan (pgvector >= 0.8) the index keeps scanning until it has k rows.
-    conn.execute("set hnsw.ef_search = 100")
-    conn.execute("set hnsw.iterative_scan = relaxed_order")
+    # Exact search: there is no vector index (ADR 0013), so this compares the question with
+    # every chunk of the strategy. About 15 ms at a few thousand rows; deterministic.
     where, params = "", [vector, strategy]
     if sources:
         where, params = "and source = any(%s)", [vector, strategy, sources]
