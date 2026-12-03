@@ -24,6 +24,58 @@ inciso).
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load, 16 evaluation questions | 0003, 0004, 0011 | done |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | README done; repository still private |
+| 9. Extraction audit and external answer key | audit every extracted item against its source; external question set checked by literal quotes | 0004, 0008, 0011 | planned; spec below |
+
+## Phase 9 spec: extraction audit and external answer key
+
+**Why:** every extraction bug so far was found by accident: the NotebookLM test exposed the
+Anexo X general provisions, and the NR-12 diff exposed three Anexo XII definitions that had
+been dropped. Extraction errors do not raise; they show up as worse answers. The 55-question
+key touches a few percent of the items. Phase 9 checks all of them.
+
+**Part A: audit, no model calls.** `python -m scripts.audit_extraction [NR-10 ...]`.
+For each source, a report of suspects (nothing is fixed automatically):
+- Coverage against the source. Normalize the raw page text (PyMuPDF for the PDFs, the same
+  HTML parsing for the CLT), drop the known noise (headers, footers, page numbers,
+  amendment notes, revoked items), and align it with the extracted text. Text in the source
+  but in no item means lost text. Text in an item but not in the source means inserted
+  text. Report each by page and with the neighbouring refs.
+- Numbering: an item whose predecessor is missing (gaps such as 12.5.3 then 12.5.5),
+  duplicate refs, numbered items with empty text, numbers that appear inside an item's text
+  at the start of a line (a possible missed item).
+- Shape: items that end without final punctuation or start in lower case (a cut sentence),
+  private-use glyphs (`\uf0xx`), bare numbers left alone on a line, runs of upper case,
+  words split by a hyphen at a line end, and the largest and smallest items per block.
+- Annex map: annexes in the PDF (headings and its table of contents) against blocks in the
+  extraction. NR-10 today has `Glossário`, `Anexo II` and `Anexo III` but no `Anexo I`:
+  confirm whether the PDF has one.
+Then fix what the report finds, under the usual rules (diff NR-12 after every extractor
+change; inspect counts). Turn the NR diagnostic below into `tests/test_extraction_nr.py`:
+a snapshot per NR (ref, a text hash) that shows the diff, plus fixed cases for bugs found
+here and earlier (Anexo XII definitions, Anexo X 1.3, NR-10 table rows, revoked items
+absent). Reload the changed sources and rerun both evaluations.
+
+**Part B: external answer key.** The user generates questions with ChatGPT from the raw
+files, following `eval/external/PROMPT.md`, and saves them as `eval/external/*.jsonl`
+(about 190 questions; format in that file). `python -m src.eval.external`:
+1. Checks every `evidence.quote` against the extracted items (normalized whitespace, line-end
+   hyphens, case, quotes and dashes; fuzzy match with a reported score). Classes: `found`
+   (the ref we hold matches `location`), `found-elsewhere` (quote found under another ref:
+   our numbering or theirs is wrong), `not-found`. For `not-found`, search the raw source
+   text: present there means an extraction loss, absent means an invented quote. This step
+   is itself an extraction test and needs no model.
+2. Writes the questions that pass as `eval/external_questions.jsonl` in the format of
+   `eval/questions.jsonl` (expected refs = the refs where the quotes were found). It is kept
+   apart from the curated 55, so their figures stay comparable.
+3. Retrieval: `python -m src.eval.run --questions eval/external_questions.jsonl` (the flag
+   is new). Agent: `src.eval.agent_run` on the same file, plus an LLM judge (through the
+   ledger) that compares the agent's answer with the reference answer: correct, partial,
+   wrong, refused. Results in `eval/external_results.md`, broken down by source, block,
+   `kind` and `focus`.
+Every external question that fails gets a cause: extraction, retrieval, answer, or a bad
+question. The bad ones go into a list in the report instead of being silently dropped.
+
+**Budget:** under USD 0.30 for the phase (judge and agent runs). The audit costs nothing.
 
 ## State on 2026-12-03, end of phases 8 (README) and 6
 
@@ -185,8 +237,9 @@ tests on 2026-12-03):**
 **Next:**
 1. Finish phase 8 (user): read the README as rendered on GitHub (Mermaid diagrams), choose a
    license, push (`main` is many commits ahead of `origin`), make the repository public.
-2. NR-10/NR-11 questions written by the user, without reading the extracted text first: the
-   16 current ones were written after reading it and all hit in the top 5.
+2. Phase 9, part A (audit), by a separate agent; part B once the user has the ChatGPT files
+   in `eval/external/`. The external key also covers NR-10/NR-11 questions not written after
+   reading the extracted text (the 16 current ones were, and all hit in the top 5).
 3. `data/sources.json` gives NR-10 `valid_until` 2027-05-31: find the text that replaces it
    and plan its load before that date.
 4. Out-of-scope metric: count a refusal in other words (for example, no valid citation and
@@ -257,8 +310,7 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. I wrote NR-10/NR-11 questions in
-eval/questions.jsonl (or: help me write them); check their expected refs against the
-extracted text, rerun both evaluations, and update the README numbers. Explain the decisions
-as you go, in Portuguese; I want to learn chunking and search hands-on.
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. The ChatGPT batches are in
+eval/external/; do phase 9 part B (spec in the plan), then update the README numbers.
+Explain the decisions as you go, in Portuguese; I want to learn chunking and search hands-on.
 ```
