@@ -61,25 +61,25 @@ alternatives:
 | chunking | search | recall@5 | MRR@10 | tokens in top 5 |
 |---|---|---|---|---|
 | **structural** | **vector + reference shortcut** | **0.91** | **0.83** | **764** |
-| structural | hybrid (vector + full-text, RRF) | 0.89 | 0.69 | 1054 |
+| structural | hybrid (vector + full-text, RRF) | 0.89 | 0.72 | 1040 |
 | structural | vector only | 0.82 | 0.73 | 752 |
-| structural | full-text only | 0.44 | 0.31 | 1346 |
-| fixed 1000 chars | vector + reference shortcut | 0.91 | 0.77 | 1432 |
+| structural | full-text only | 0.44 | 0.33 | 1341 |
+| fixed 1000 chars | vector + reference shortcut | 0.91 | 0.74 | 1437 |
 
 **Agent** (`gpt-6-luna`, low reasoning effort), on the same 55 questions:
 
 | retrieved | cited | invalid citations | out of scope refused | model calls / question | USD / question | s / question |
 |---|---|---|---|---|---|---|
-| 0.98 | 0.98 | 0 | 4 / 5 | 1.1 | 0.0004 | 3.5 |
+| 0.98 | 0.98 | 0 | 5 / 5 | 1.1 | 0.0002 | 2.9 |
 
 *Retrieved*: an expected provision was among the passages the agent read. *Cited*: an
-expected provision is among the answer's valid citations. The fifth out-of-scope question
-(NR-6, not indexed) was refused in its own words, which the metric does not count; rerun, it
-gave the fixed refusal.
+expected provision is among the answer's valid citations. Out-of-scope refusals are matched
+against the fixed refusal text: an earlier run refused the NR-6 question in its own words,
+which the metric does not count.
 
 What these numbers say and do not say:
 
-- Structural chunks match fixed windows on recall and win on rank (MRR 0.83 against 0.77)
+- Structural chunks match fixed windows on recall and win on rank (MRR 0.83 against 0.74)
   with about half the tokens per answer.
 - Hybrid search lost to vector search. Postgres `ts_rank_cd` has no IDF: in "regras de
   descanso durante a datilografia", "datilografia" (4 chunks) weighs the same as "durante"
@@ -121,6 +121,16 @@ flowchart LR
   range. After each change NR-12 is re-extracted and diffed, which caught several rules that
   fixed one PDF and broke another, and three NR-12 definitions the first extractor had been
   dropping without a trace.
+- **Extraction audit** ([ADR 0012](docs/adr/0012-extraction-audit-and-tables.md)).
+  `scripts/audit_extraction.py` checks every extracted item against the raw source, with no
+  model: word 5-gram coverage (text lost or inserted), numbering gaps, cut sentences,
+  flattened tables, subtitles kept as items. Known noise (headers, revoked text, annex
+  markers) is classified, not listed. Its first run found NR-12 Anexo I part B (a second
+  list numbered from 1) swallowed into item 1.4, two quadros flattened into unreadable
+  number runs, a form's fields indexed as items 9 to 16 of Anexo XII, and two CLT
+  provisions that only say "Revogado." indexed as law. Quadros are now read from the PDF's
+  table cells, one self-describing line per row; `tests/test_extraction_nr.py` keeps a
+  snapshot per source and the fixed cases.
 - **Structural chunking** ([ADR 0003](docs/adr/0003-structural-chunking.md)): one chunk per
   NR item or CLT article, so every chunk maps to a citable reference. Short items merge into
   their parent; long ones split by alínea or parágrafo, repeating the caput in each part. The
@@ -236,6 +246,8 @@ python -m scripts.apply_schema
 python -m src.ingest.download
 python -m src.ingest.extract_nr NR-10 NR-11 NR-12
 python -m src.ingest.extract_clt
+python -m scripts.audit_extraction         # extracted items against the raw source
+python -m tests.test_extraction_nr         # snapshots and known extraction bugs
 python -m src.ingest.chunk NR-10 NR-11 NR-12 CLT
 python -m src.index.load NR-10             # then NR-11, NR-12, CLT
 python -m src.agent.graph                  # interactive; or pass a question, --trace

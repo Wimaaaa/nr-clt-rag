@@ -21,6 +21,7 @@ python -m scripts.apply_sql <file.sql>   # one-off migration in sql/migrations/
 python -m src.ingest.download            # download sources, update data/sources.json
 python -m src.ingest.extract_nr NR-12    # PDF  -> data/interim/nr-12.jsonl
 python -m src.ingest.extract_clt         # HTML -> data/interim/clt.jsonl
+python -m scripts.audit_extraction [NR-12 ...] [--save eval/audit.md] [--interim DIR]
 python -m src.ingest.chunk NR-12         # items -> structural and fixed chunks
 python -m src.index.load NR-12           # embeddings + load (goes through the ledger)
 python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources NR-12]
@@ -31,6 +32,7 @@ python -m src.agent.graph ["pergunta"] [--trace]  # cited answer; no question: i
 python -m src.eval.agent_run [--save eval/agent_results.md] [--only ID ...]
 python -m tests.test_ref_lookup          # reference parsing cases (no database)
 python -m tests.test_citations           # citation labels and checks (no database)
+python -m tests.test_extraction_nr [--update]   # extraction snapshots and known bugs (no database)
 python -m scripts.usage                  # spend by operation and model
 ```
 
@@ -41,7 +43,8 @@ python -m scripts.usage                  # spend by operation and model
 - Every call to a paid model goes through `src/ledger.py` (registered price and spending cap).
 - Index only the text in force; repealed wording never enters the index (ADR 0004).
 - After changing an extractor, inspect its output (counts per block, largest and smallest
-  items, duplicates). Extraction errors do not raise; they produce worse answers.
+  items, duplicates), run `scripts.audit_extraction` and `tests.test_extraction_nr`, and read
+  the snapshot diff. Extraction errors do not raise; they produce worse answers.
 - Schema changes on the live database go through a numbered file in `sql/migrations/`;
   keep `sql/schema.sql` as the full current schema.
 - Commit straight to `main`.
