@@ -1,6 +1,6 @@
 # ADR 0011: One NR extractor for three PDFs: sequence-checked numbering, annex forms, sentence case
 
-- **Status:** accepted
+- **Status:** accepted; the table alternative revisited by 0012
 - **Date:** 2026-12-03
 
 ## Context
@@ -62,7 +62,8 @@ items:
   into titles, and each became the section of every later item in its annex.
 - **Parse tables generically** (PyMuPDF `find_tables`, column positions): one table in the
   corpus needs it; the cost of a general parser and of checking it is larger than one
-  function that is easy to read.
+  function that is easy to read. (Revisited in ADR 0012: the NR-12 quadros, found by the
+  audit, are read from `find_tables` cells; NR-10's table keeps `_table_rows`.)
 - **Keep the printed case:** "o que é um cesto suspenso?" against the same definition scored
   0.531 cosine with "CESTO SUSPENSO:" and 0.598 with "Cesto suspenso:"
   (`text-embedding-3-small`); the definition went from rank 13 to rank 1. Section titles are

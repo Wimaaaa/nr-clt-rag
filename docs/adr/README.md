@@ -21,4 +21,5 @@ To change a decision, write a new ADR and mark the old one "superseded by NNNN".
 | [0008](0008-retrieval-evaluation.md) | Retrieval evaluation by expected refs, recall@5 and MRR@10 | accepted |
 | [0009](0009-default-search-vector-and-shortcut.md) | Default search is vector + exact-reference shortcut, without full-text | accepted |
 | [0010](0010-agent-retrieve-first-verified-citations.md) | Agent with a retrieve-first graph, two tools and verified citations | accepted |
-| [0011](0011-nr-extraction-across-pdfs.md) | One NR extractor for three PDFs: sequence-checked numbering, annex forms, sentence case | accepted |
+| [0011](0011-nr-extraction-across-pdfs.md) | One NR extractor for three PDFs: sequence-checked numbering, annex forms, sentence case | accepted; tables revisited by 0012 |
+| [0012](0012-extraction-audit-and-tables.md) | Extraction audit by word 5-grams, quadros from table cells, external quote check | accepted |

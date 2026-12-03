@@ -1,6 +1,6 @@
 # ADR 0011: Um extrator de NR para três PDFs: numeração verificada em sequência, formas de anexo, caixa de frase
 
-- **Status:** aceita
+- **Status:** aceita; a alternativa de tabelas revista pela 0012
 - **Data:** 2026-12-03
 
 ## Contexto
@@ -64,7 +64,8 @@ Um extrator com regras gerais, mais uma exceção nomeada por leiaute que não �
   anexo.
 - **Extrair tabelas de forma genérica** (PyMuPDF `find_tables`, posição das colunas): uma
   tabela do corpus precisa disso; o custo de um parser geral e de verificá-lo é maior que uma
-  função fácil de ler.
+  função fácil de ler. (Revista na ADR 0012: os quadros da NR-12, achados pela auditoria,
+  são lidos das células do `find_tables`; a tabela da NR-10 continua com `_table_rows`.)
 - **Manter a caixa impressa:** "o que é um cesto suspenso?" contra a mesma definição teve
   cosseno 0,531 com "CESTO SUSPENSO:" e 0,598 com "Cesto suspenso:"
   (`text-embedding-3-small`); a definição foi do 13º lugar para o 1º. Os títulos de seção

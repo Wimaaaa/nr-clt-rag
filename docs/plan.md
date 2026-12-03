@@ -24,60 +24,58 @@ inciso).
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load, 16 evaluation questions | 0003, 0004, 0011 | done |
 | 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | README done; repository still private |
-| 9. Extraction audit and external answer key | audit every extracted item against its source; external question set checked by literal quotes | 0004, 0008, 0011 | planned; spec below |
+| 9. Extraction audit and external answer key | audit every extracted item against its source; external question set checked by literal quotes | 0004, 0008, 0011, 0012 | part A done; part B code done, waiting on the user's batches |
 
-## Phase 9 spec: extraction audit and external answer key
+## Phase 9: extraction audit and external answer key
 
-**Why:** every extraction bug so far was found by accident: the NotebookLM test exposed the
-Anexo X general provisions, and the NR-12 diff exposed three Anexo XII definitions that had
-been dropped. Extraction errors do not raise; they show up as worse answers. The 55-question
-key touches a few percent of the items. Phase 9 checks all of them.
+**Why:** every extraction bug before this phase was found by accident (the NotebookLM test,
+the NR-12 diff). Extraction errors do not raise; they show up as worse answers.
 
-**Part A: audit, no model calls.** `python -m scripts.audit_extraction [NR-10 ...]`.
-For each source, a report of suspects (nothing is fixed automatically):
-- Coverage against the source. Normalize the raw page text (PyMuPDF for the PDFs, the same
-  HTML parsing for the CLT), drop the known noise (headers, footers, page numbers,
-  amendment notes, revoked items), and align it with the extracted text. Text in the source
-  but in no item means lost text. Text in an item but not in the source means inserted
-  text. Report each by page and with the neighbouring refs.
-- Numbering: an item whose predecessor is missing (gaps such as 12.5.3 then 12.5.5),
-  duplicate refs, numbered items with empty text, numbers that appear inside an item's text
-  at the start of a line (a possible missed item).
-- Shape: items that end without final punctuation or start in lower case (a cut sentence),
-  private-use glyphs (`\uf0xx`), bare numbers left alone on a line, runs of upper case,
-  words split by a hyphen at a line end, and the largest and smallest items per block.
-- Annex map: annexes in the PDF (headings and its table of contents) against blocks in the
-  extraction. NR-10 today has `Glossário`, `Anexo II` and `Anexo III` but no `Anexo I`:
-  confirm whether the PDF has one.
-Then fix what the report finds, under the usual rules (diff NR-12 after every extractor
-change; inspect counts). Turn the NR diagnostic below into `tests/test_extraction_nr.py`:
-a snapshot per NR (ref, a text hash) that shows the diff, plus fixed cases for bugs found
-here and earlier (Anexo XII definitions, Anexo X 1.3, NR-10 table rows, revoked items
-absent). Reload the changed sources and rerun both evaluations.
+**Part A (done, ADR 0012).**
+- `python -m scripts.audit_extraction [NR-12 ...] [--save eval/audit.md] [--interim DIR]`,
+  no model: coverage by word 5-grams against the raw text (`src/ingest/source_text.py`),
+  known noise classified and counted, then numbering, shape and the annex map. Today:
+  coverage NR-10 97.27%, NR-11 99.61%, NR-12 99.74%, CLT 99.73%, no suspect listed. On the
+  extraction before the fixes it lists every error fixed in 75b1c6a and 0c78f57.
+- Fixed from the audit: NR-12 Anexo I parts A) and B) (refs `Anexo I:A.1.3`, part B used to
+  be swallowed by 1.4); quadros read from PyMuPDF `find_tables` cells, one self-describing
+  line per row (Anexo I QUADRO I in A.1.3; `Anexo XI:Quadro I` and `Quadro II` as items,
+  they were part of item 17); the Anexo XII form is one item (its fields were items 9, 13,
+  14, 16); short subtitles ending in a period (Anexo IX 1.2.x, VIII 3.3) and a subtitle's
+  section ending at the next item outside it; a page starting with a cited number (Anexo
+  VIII 2.6.4); NR-10 table header on its own line. CLT: provisions that say only
+  "Revogado." (art. 432 § 2º, art. 433 parágrafo único) dropped; stray comma in art. 525.
+  Citations accept "Anexo I, item A.1.3".
+- NR-10 has no Anexo I in the PDF and nothing refers to one: the glossary sits where it
+  would be. Not an error.
+- `python -m tests.test_extraction_nr [--update]`, no database: raw hashes against
+  `data/sources.json`, a snapshot per source (`tests/snapshots/*.tsv`: ref, text hash,
+  section hash) shown as a diff, fixed cases for the bugs of phases 6 and 9.
+- Reloaded NR-10, NR-12 and the CLT; both evaluations rerun (figures in the state below).
 
-**Part B: external answer key.** The user generates questions with ChatGPT from the raw
-files, following `eval/external/PROMPT.md`, and saves them as `eval/external/*.jsonl`
-(about 190 questions; format in that file). `python -m src.eval.external`:
-1. Checks every `evidence.quote` against the extracted items (normalized whitespace, line-end
-   hyphens, case, quotes and dashes; fuzzy match with a reported score). Classes: `found`
-   (the ref we hold matches `location`), `found-elsewhere` (quote found under another ref:
-   our numbering or theirs is wrong), `not-found`. For `not-found`, search the raw source
-   text: present there means an extraction loss, absent means an invented quote. This step
-   is itself an extraction test and needs no model.
-2. Writes the questions that pass as `eval/external_questions.jsonl` in the format of
-   `eval/questions.jsonl` (expected refs = the refs where the quotes were found). It is kept
-   apart from the curated 55, so their figures stay comparable.
-3. Retrieval: `python -m src.eval.run --questions eval/external_questions.jsonl` (the flag
-   is new). Agent: `src.eval.agent_run` on the same file, plus an LLM judge (through the
-   ledger) that compares the agent's answer with the reference answer: correct, partial,
-   wrong, refused. Results in `eval/external_results.md`, broken down by source, block,
-   `kind` and `focus`.
-Every external question that fails gets a cause: extraction, retrieval, answer, or a bad
-question. The bad ones go into a list in the report instead of being silently dropped.
+**Part B (code done, `src/eval/external.py`; waiting on the user's batches).**
+- `python -m src.eval.external check` (no model): every quote matched against the items, in
+  order, at least 85% of its words; classes found / found-elsewhere / not-found, the last
+  split by a raw-text search into extraction loss, revoked and invented. Table quotes in the
+  PDF's column layout match with words in any order. Writes
+  `eval/external_questions.jsonl`, `eval/external_out_of_scope.jsonl` and
+  `eval/external_check.md`.
+- `python -m src.eval.external run`: check, then the agent, the default search's rank and an
+  LLM judge (`gpt-6-luna`, through the ledger: correct / partial / wrong / refused), causes
+  (retrieval or answer), report `eval/external_results.md` by source, block, kind and focus,
+  with the bad questions listed. Tested end to end on `tests/external_sample/sample.jsonl`
+  (6 objects: an invented quote, a wrong location, an out-of-scope question) for about
+  USD 0.003 per run. `src.eval.run` and `src.eval.agent_run` take `--questions` (and
+  `--out-of-scope`).
+- Batches present (not committed; the user's): `nr10`, `nr12-body`, `nr12-annex-a`,
+  `nr12-annex-b`; `nr11.jsonl` is empty. Check today: 122 objects, 121 pass, 1 note (NR-10
+  has no Anexo I); 118 quotes found in order, 3 NR-10 table quotes found in any order; none
+  invented, no extraction loss.
 
-**Budget:** under USD 0.30 for the phase (judge and agent runs). The audit costs nothing.
+**Budget:** under USD 0.30 for the phase. Spent so far about USD 0.06 (reloads, two
+evaluation runs, sample runs).
 
-## State on 2026-12-03, end of phases 8 (README) and 6
+## State on 2026-12-03, end of phase 9 part A
 
 **Verified:**
 - README for publication (`README.md`): three real answers (férias, prato rotativo, zona de
@@ -98,7 +96,8 @@ question. The bad ones go into a list in the report instead of being silently dr
   every change: only improvements (≤ signs in Anexo I QUADRO I, stray page number gone,
   28 page-cut items rejoined, legends one entry per line, Anexo XII titles in sentence case,
   and the Anexo XII definitions cesta aérea / cesto acoplado / cesto suspenso, silently
-  dropped before, now indexed). 1054 items, 1024 structural / 396 fixed chunks. Reloaded.
+  dropped before, now indexed). Since phase 9 (ADR 0012): 1042 items, 1028 structural /
+  400 fixed chunks. Reloaded.
 - Upper case hurts embeddings: "o que é um cesto suspenso?" scored 0.531 cosine against
   "CESTO SUSPENSO: ..." and 0.598 against "Cesto suspenso: ..."; rank 13 -> 1.
 - `citations.to_ref` maps "Glossário, <term>" back to its ref (for `GetItem`);
@@ -106,8 +105,8 @@ question. The bad ones go into a list in the report instead of being silently dr
 - Evaluation: 55 questions (16 new on NR-10/NR-11: tables, glossary, curricula, revoked-free
   text, references to an annex without items). Default search recall@5 0.91, MRR@10 0.83,
   764 tokens; the 39 earlier questions unchanged at 0.87 / 0.82. Agent: retrieved 0.98,
-  cited 0.98, 0 invalid citations, 1.1 calls, USD 0.0004 and 3.5 s per question; out of
-  scope 4/5 (the NR-6 question refused in its own words; rerun, fixed refusal).
+  cited 0.98, 0 invalid citations, 1.1 calls, USD 0.0002 and 2.9 s per question; out of
+  scope 5/5 (run after the phase 9 reload; the same figures as before it).
   `oos-nr10-grounding` moved into the answer key as `nr10-grounding`; new out-of-scope
   question `oos-nr35-height`.
 - Run-to-run variation: the first retrieval evaluation right after a reload gave 0.85 / 0.81
@@ -152,13 +151,14 @@ question. The bad ones go into a list in the report instead of being silently dr
   expects the specific definition.
 - Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-6-luna` (0.10 / 0.50 / 0.01)
   and `gpt-5.4-mini` (0.75 / 4.50 / 0.075) registered, both checked by the user on
-  2026-12-03. About USD 0.69 spent in total, almost all of it on agent evaluation runs.
+  2026-12-03. About USD 0.74 spent in total, almost all of it on agent evaluation runs.
 - Evaluation (ADR 0008): `eval/questions.jsonl` has 55 questions (19 paraphrase, 28
   vocabulary, 6 reference, 1 absent, 1 annex-general; 23 CLT, 16 NR-12, 10 NR-10, 6 NR-11;
   9 from the user, none on NR-10/NR-11), expected refs checked against the extracted text.
   `python -m src.eval.run --save eval/results.md` runs 10 configurations in about a minute
-  for one embedding call. Structural vector+refs: recall@5 0.91, MRR@10 0.83, 764 tokens;
-  hybrid 0.89 / 0.69 / 1054; structural beats fixed on MRR (0.77) and tokens (1432).
+  for one embedding call. After the phase 9 reload: structural vector+refs recall@5 0.91,
+  MRR@10 0.83 (no question changed rank); hybrid 0.89 / 0.72 / 1040 tokens; structural beats
+  fixed on MRR (0.74, was 0.77: windows after the changed text shifted) and tokens (1437).
   `ts_rank_cd` normalization 1, 2, 4 tested and rejected (kept 0).
 - Default search is vector + exact-reference shortcut (ADR 0009): `DEFAULT_MODE = "vector"`
   in `hybrid_search.py`, used by `search()` and the CLI. `--mode hybrid|fulltext` remain for
@@ -173,7 +173,7 @@ question. The bad ones go into a list in the report instead of being silently dr
   "Anexo VIII, item 2.7" resolved by the shortcut. `tests/test_ref_lookup.py` passes.
 - `data/sources.json`: NR-10 (2019), NR-11 (2016), NR-12 (Portaria MTE 344/2024), CLT.
   HTML sources are hashed without `<script>` (CLT `e0856c86…`, stable across downloads).
-- CLT: 841 articles, 1838 provisions, whole CLT (scope decided: no title filter). 957
+- CLT: 841 articles, 1836 provisions, whole CLT (scope decided: no title filter). 957
   structural chunks (one per article; 68 long articles split by parágrafo repeating the
   caput's first line) and 559 fixed chunks loaded with embeddings.
 - Vector search on the CLT: "limite de horas extras" -> art. 59 first; "vender parte das
@@ -182,6 +182,10 @@ question. The bad ones go into a list in the report instead of being silently dr
   evaluation run about USD 0.000007.
 
 **Known limitations of the CLT extraction (accepted):**
+- `data/raw/clt.htm` was found corrupted on 2026-12-03 (56,886 replacement characters, hash
+  different from `data/sources.json`, modified after the download); downloaded again, the
+  hash matched and the extraction was identical. `tests.test_extraction_nr` now checks raw
+  hashes first.
 - Tables are kept only when they continue a sentence (art. 580 rates); the annexed tables
   after art. 922 (quadro de atividades e profissões) are not indexed.
 - The heading "Alimentação" sits before art. 457 in the source with no annotation; kept, not
@@ -237,15 +241,19 @@ tests on 2026-12-03):**
 **Next:**
 1. Finish phase 8 (user): read the README as rendered on GitHub (Mermaid diagrams), choose a
    license, push (`main` is many commits ahead of `origin`), make the repository public.
-2. Phase 9, part A (audit), by a separate agent; part B once the user has the ChatGPT files
-   in `eval/external/`. The external key also covers NR-10/NR-11 questions not written after
-   reading the extracted text (the 16 current ones were, and all hit in the top 5).
+2. Phase 9 part B: the user finishes the ChatGPT batches (`nr11.jsonl` is empty; CLT
+   batches missing), then `python -m src.eval.external run`, read the bad questions and the
+   extraction losses, fix real losses in the extractor (part A rules), and add the external
+   figures to the README beside the curated ones (kept apart, not merged).
 3. `data/sources.json` gives NR-10 `valid_until` 2027-05-31: find the text that replaces it
    and plan its load before that date.
 4. Out-of-scope metric: count a refusal in other words (for example, no valid citation and
    no claim) instead of matching the fixed text.
 5. Answer limitations above (values outside the corpus, superseded provisions) after the
    deadline.
+6. Accepted extraction leftovers (ADR 0012): each quadro row repeats the quadro title; the
+   Anexo XII form item is crude text; "Colhedoras ... entre outras.;" in Anexo XI Quadro I
+   keeps the source's punctuation.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
@@ -270,23 +278,21 @@ tests on 2026-12-03):**
   from before the English rename; they are obsolete and can be deleted.
 - `extract_nr.py` rules written for one PDF broke another three times in phase 6 (bare
   numbers dropped from an NR-12 table, a length-only title rule, a short-line subtitle rule
-  that swallowed page-broken NR-12 items). Diff NR-12 after every change (below).
+  that swallowed page-broken NR-12 items). After every change run
+  `python -m tests.test_extraction_nr` and read the snapshot diff, then the audit.
+- Python text-mode writes on Windows use CRLF: write reports and snapshots with
+  `newline="\n"`.
+- Quadros are read from `find_tables` only under a "QUADRO <roman> -" heading or on the page
+  after one that ended inside a table; a quadro that the previous item does not mention is
+  its own item. A new PDF with tables drawn differently needs the audit's flattened-table
+  check.
+- The first evaluation after a reload can differ by one question (vector index rebuild);
+  rerun before calling a regression. `--only` embeds one question alone and can rank
+  differently from the batch run.
 
-**NR diagnostic (run after every change to `extract_nr.py`):** copy
-`data/interim/nr-12.jsonl` aside, re-extract, then compare by ref:
-
-```python
-import json, sys
-old = {json.loads(l)["ref"]: json.loads(l) for l in open(sys.argv[1], encoding="utf-8")}
-new = {json.loads(l)["ref"]: json.loads(l) for l in open("data/interim/nr-12.jsonl", encoding="utf-8")}
-print("gone:", [r for r in old if r not in new], "new:", [r for r in new if r not in old])
-for r in (r for r in old if r in new and old[r] != new[r]):
-    same_words = old[r]["text"].replace("\n", " ") == new[r]["text"].replace("\n", " ")
-    print(r, [k for k in old[r] if old[r][k] != new[r][k]], "(line breaks only)" if same_words else "")
-```
-
-Expected today: nothing gone, nothing new, no change. For NR-10/NR-11 check counts per block,
-largest and smallest items, duplicates, and lines that end mid-sentence.
+**NR diagnostic:** replaced by `python -m tests.test_extraction_nr` (snapshot diff per
+NR and fixed cases) and `python -m scripts.audit_extraction` (expected: no suspect listed).
+Expected test output today: `ok`.
 
 **CLT diagnostic (run after every change to `extract_clt.py`):**
 
@@ -305,12 +311,14 @@ open_lines = [(p["ref"], l[-60:]) for a in A for p in a["provisions"] for l in p
 print(len(A), duplicated, art_inside, len(ended), len(open_lines))
 ```
 
-Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
+Expected: 841 articles, empty lists, `ended == 0`, `open_lines` 6.
 
 ## Prompt for the next session
 
 ```text
 Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag. The ChatGPT batches are in
-eval/external/; do phase 9 part B (spec in the plan), then update the README numbers.
-Explain the decisions as you go, in Portuguese; I want to learn chunking and search hands-on.
+eval/external/; finish phase 9 part B (state in the plan): run
+python -m src.eval.external run, go through the bad questions and extraction losses, then
+add the external figures to the README. Explain the decisions as you go, in Portuguese; I
+want to learn chunking and search hands-on.
 ```
