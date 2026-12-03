@@ -1,0 +1,5 @@
+{"id": "oos-geography", "question": "qual é a capital da Austrália?", "note": "unrelated to the corpus"}
+{"id": "oos-income-tax", "question": "qual a alíquota do imposto de renda para um salário de R$ 5.000?", "note": "tax law, not CLT"}
+{"id": "oos-nr06-welders", "question": "quais EPIs a NR-6 exige para soldadores?", "note": "NR-6 is not indexed"}
+{"id": "oos-nr10-grounding", "question": "o que a NR-10 exige para o aterramento de instalações elétricas desenergizadas?", "note": "NR-10 not indexed yet (phase 6); becomes in scope after it"}
+{"id": "oos-art-1000", "question": "o que diz o art. 1000 da CLT?", "note": "the CLT ends at art. 922"}

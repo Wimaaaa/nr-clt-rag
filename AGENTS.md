@@ -27,7 +27,10 @@ python -m src.retrieval.vector_search "question" [--strategy fixed] [--sources N
 python -m src.retrieval.hybrid_search "question" [--mode vector|hybrid|fulltext] [--no-refs] [--explain] [--full]
 python -m src.retrieval.ref_lookup "question"   # exact-reference shortcut alone
 python -m src.eval.run [--save eval/results.md] [--only ID ...] [--summary-only]
+python -m src.agent.graph "pergunta" [--trace]   # cited answer (ADR 0010)
+python -m src.eval.agent_run [--save eval/agent_results.md] [--only ID ...]
 python -m tests.test_ref_lookup          # reference parsing cases (no database)
+python -m tests.test_citations           # citation labels and checks (no database)
 python -m scripts.usage                  # spend by operation and model
 ```
 

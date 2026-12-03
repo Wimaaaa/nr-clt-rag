@@ -134,6 +134,44 @@ def lookup(conn, rq: RefQuery, strategy: str = "structural",
     return []
 
 
+RE_CLT_ARTICLE = re.compile(r"^art\. (\d+)º?(?:-([A-Z]))?")
+RE_NR_NUMBER = re.compile(r"^(?:(Anexo [IVXL]+):)?(\d+(?:\.\d+)*)$")
+
+
+def citing(conn, source: str, ref: str, strategy: str = "structural",
+           limit: int = 10) -> list[tuple[str, str]]:
+    """Chunks whose text mentions `ref` ("art. 29-A ... do art. 29 desta Consolidação"):
+    the reverse of following a reference, computed by regex at query time.
+
+    Only CLT articles and numbered NR items; an annex item ("2.7 deste Anexo") is searched
+    within its own annex. Returns (source, chunk ref), the item's own chunks excluded.
+    """
+    m = RE_CLT_ARTICLE.match(ref) if source == "CLT" else None
+    n = RE_NR_NUMBER.match(ref) if source != "CLT" else None
+    if m:
+        target = f"art. {m[1]}" + ("º" if int(m[1]) < 10 else "") + (f"-{m[2]}" if m[2] else "")
+        suffix = f"-{m[2]}" if m[2] else ""
+        # "art. 29" must not match "art. 290", "art. 29-B" or "art. 29.1"
+        pattern = rf"\mart(igo)?s?\.?\s*{m[1]}[º°o]?{suffix}(?![0-9]|[º°o]?-[A-Z]|\.[0-9])"
+        block = None
+    elif n:
+        target, block = ref, n[1]
+        pattern = r"(?<![0-9.])" + n[2].replace(".", r"\.") + r"(?![0-9]|\.[0-9])"
+    else:
+        return []
+    where, params = "", [strategy, source, pattern, target, target + ".%", target + ":%"]
+    if block:
+        where, params = "and metadata->>'block' = %s", [*params, block]
+    rows = conn.execute(
+        f"""select source, ref from chunks
+            where strategy = %s and source = %s and content ~* %s
+              and not exists (select 1 from jsonb_array_elements_text(metadata->'refs') r
+                              where r = %s or r like %s or r like %s)
+              {where}
+            order by position limit {int(limit)}""", params).fetchall()
+    return list(dict.fromkeys((s, r) for s, r in rows if r))
+
+
 def search_refs(conn, question: str, strategy: str = "structural",
                 sources: list[str] | None = None, limit: int = 5) -> list[Result]:
     out: list[Result] = []

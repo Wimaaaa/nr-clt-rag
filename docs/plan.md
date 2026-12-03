@@ -22,12 +22,32 @@ inciso).
 | 4. Hybrid search | full-text search, RRF (k = 60), exact-reference shortcut, source filter | 0007 | done |
 | 5. Evaluation | `eval/questions.jsonl` (37), recall@5 and MRR@10 in 10 configurations; default search chosen | 0008, 0009 | done |
 | 6. NR-10 and NR-11 | extraction with `extract_nr`, load | 0003, 0004 | pending |
-| 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | to write | pending |
+| 7. Agent | LangGraph, `search_passages` and `get_item` tools, citations, refusal | 0010 | done |
 | 8. Publication | README with diagram, metrics and limitations; public repository | — | pending |
 
-## State on 2026-12-03, end of phase 5
+## State on 2026-12-03, end of phase 7
 
 **Verified:**
+- Agent (ADR 0010): `python -m src.agent.graph "pergunta" [--trace]`. LangGraph graph
+  retrieve -> model <-> tools -> finish; `gpt-5.4-mini` via the Responses API, low reasoning
+  effort. First search with the literal question, k = 10; tools `SearchPassages` (k = 5) and
+  `GetItem`; each passage lists "Citado por" (reverse references by regex,
+  `ref_lookup.citing`). Citations are checked in code against the labels retrieved; an
+  alínea/inciso is valid through its parent; an answer with no valid citation becomes the
+  refusal.
+- Agent evaluation (`python -m src.eval.agent_run --save eval/agent_results.md`, about
+  USD 0.12 and 2 minutes per run): 37 questions + 5 out of scope (`eval/out_of_scope.jsonl`).
+  Retrieved 0.95, cited 0.95, 0 invalid citations, 5/5 refusals, 1.0 model call and
+  USD 0.0029 per question, about 4 s each.
+- NR-12 Anexo XII item 1 split into 38 definitions (`Anexo XII:1:<term>`, section
+  "Definições"; bullets kept with their term, a page-wrapped line rejoined, the "Figura 1"
+  caption dropped). 1051 items; 1021 structural and 395 fixed chunks loaded. Default search
+  unchanged (recall@5 0.89, MRR@10 0.83) with fewer tokens (869 -> 847); fewer long chunks
+  also freed full-text slots for CLT questions. `nr12-rigging-plan` now expects the specific
+  definition.
+- Ledger: `PRICES_PER_MILLION` has cached-input prices; `gpt-5.4-mini` registered
+  (0.75 / 4.50 / 0.075, checked by the user on 2026-12-03). USD 0.53 spent in total, USD 0.50
+  of it on this session's agent runs.
 - Evaluation (ADR 0008): `eval/questions.jsonl` has 37 questions (13 paraphrase, 20
   vocabulary, 4 reference; 7 written by the user with rare terms), expected refs checked
   against the extracted text. `python -m src.eval.run --save eval/results.md` runs 10
@@ -47,15 +67,13 @@ inciso).
   "Anexo VIII, item 2.7" resolved by the shortcut. `tests/test_ref_lookup.py` passes.
 - `data/sources.json`: NR-10 (2019), NR-11 (2016), NR-12 (Portaria MTE 344/2024), CLT.
   HTML sources are hashed without `<script>` (CLT `e0856c86…`, stable across downloads).
-- NR-12: 1014 items; 997 structural and 395 fixed chunks loaded. Unchanged by this session's
-  `chunk.py` refactor (byte-identical output).
 - CLT: 841 articles, 1838 provisions, whole CLT (scope decided: no title filter). 957
   structural chunks (one per article; 68 long articles split by parágrafo repeating the
   caput's first line) and 559 fixed chunks loaded with embeddings.
 - Vector search on the CLT: "limite de horas extras" -> art. 59 first; "vender parte das
   férias" -> art. 143 first (structural). Details in ADR 0003.
-- Ledger: USD 0.0245 spent in total (each full CLT load, both strategies, costs USD 0.0073;
-  an evaluation run costs about USD 0.000007).
+- Load costs: a full CLT load (both strategies) USD 0.0073, NR-12 USD 0.0049; a retrieval
+  evaluation run about USD 0.000007.
 
 **Known limitations of the CLT extraction (accepted):**
 - Tables are kept only when they continue a sentence (art. 580 rates); the annexed tables
@@ -67,14 +85,17 @@ inciso).
 
 **Known limitations of the search (accepted, see ADR 0007 to 0009):**
 - A question that is only a reference ("o que diz o art. 59-A?") returns the pinned chunk and
-  then noise; phase 7's `get_item` covers it.
+  then noise; the agent answers from the pinned chunk.
 - `ts_rank_cd` has no length normalization; normalization did not help (ADR 0008).
 - `ts_rank_cd` has no IDF: in "regras de descanso durante a datilografia", "datilografia"
   (4 structural chunks) weighs the same as "durante" (88), and full-text misses art. 72 in
   its top 10. Rare exact terms do not rescue full-text on this set.
 - Two-hop questions fail with structural chunks: "esquecer de registrar a data de admissão"
   needs art. 29 (the duty) to reach art. 29-A (the fine); fixed chunks hold both and hit at
-  rank 4 to 6. Candidate for the agent's `get_item` following cited articles.
+  rank 4 to 6. The agent sees "Citado por: art. 29-A" on the art. 29 passage but answers
+  with § 3º (auto de infração) and does not fetch the fine, at low and medium effort alike
+  (ADR 0010). Not tuned further: one question.
+- The agent evaluation is one run per question; model output varies between runs.
 - `nr12-guards` ("proteção nas partes que podem machucar" -> 12.5.1) fails in every
   configuration: vector returns items that presuppose guards (12.5.11, Anexo XI). Kept as a
   known miss; the answer key is not adjusted to the search.
@@ -85,15 +106,15 @@ inciso).
   no relevance threshold can be read from them.
 
 **Next:**
-1. NR-12 extraction: Anexo XII:1 holds all of the annex's definitions in one 7175-char item
-   (split into 7 chunks with the same ref), while Anexo IV has one item per definition
-   (`Anexo IV:Controles`). Split Anexo XII definitions the same way, inspect the output,
-   re-chunk and reload NR-12, rerun the evaluation; `nr12-rigging-plan` should then need the
-   right chunk to hit.
-2. Phase 7 (agent) before phase 6: the deadline's cut order drops NR-10/NR-11 first. The
-   agent uses `search()` with its defaults; `get_item` should also cover two-hop questions
-   (art. 29-A citing art. 29).
-3. More evaluation questions are welcome at any time; rerun and save `eval/results.md`.
+1. Phase 8 (publication) before phase 6: README with diagram (the agent graph and the
+   ingestion pipeline), the metrics of ADR 0009 and 0010, limitations, and an example
+   answer; then make the repository public. The deadline's cut order drops NR-10/NR-11 first.
+2. Phase 6 if time remains: `extract_nr NR-10 NR-11`, inspect (counts per block, largest
+   and smallest items, a definitions list like Anexo XII's), chunk, load. The refusal and
+   the agent's source list read from `sources`, so they follow automatically; add a few
+   NR-10/NR-11 questions and move `oos-nr10-grounding` into the answer key.
+3. More evaluation questions are welcome at any time; rerun and save `eval/results.md`
+   and `eval/agent_results.md`.
 
 **Pitfalls already solved (do not reintroduce):**
 - `.env` must win over Windows environment variables (`load_dotenv(override=True)`).
@@ -110,6 +131,9 @@ inciso).
   base parágrafo already exists in the article.
 - In Windows Git Bash, heredocs with non-ASCII characters corrupt text. Edit files with the
   editor tool, not heredoc scripts. Python run from Git Bash needs `C:/...` paths, not `/c/...`.
+- `gpt-5.4-mini` refuses tools with reasoning on Chat Completions: keep
+  `use_responses_api=True`. Read message text with `.text`, not `.content` (Responses API
+  content is a list of blocks).
 - The VS Code MSSQL extension flags `sql/*.sql` as T-SQL errors; the files are PostgreSQL.
 - `data/interim/` still holds `chunks-nr-12-estrutural.jsonl` and `chunks-nr-12-fixo.jsonl`
   from before the English rename; they are obsolete and can be deleted.
@@ -136,7 +160,7 @@ Expected: 841 articles, empty lists, `ended == 0`, `open_lines` about 7.
 ## Prompt for the next session
 
 ```text
-Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and fix the Anexo XII definitions, then start phase 7 (agent).
-Explain the decisions as you go, in Portuguese; I want to learn chunking and search
-hands-on.
+Read AGENTS.md and docs/plan.md in C:\WS\nr-clt-rag and do phase 8 (README for publication),
+then phase 6 (NR-10 and NR-11) if time remains. Explain the decisions as you go, in
+Portuguese; I want to learn chunking and search hands-on.
 ```

@@ -20,5 +20,4 @@ To change a decision, write a new ADR and mark the old one "superseded by NNNN".
 | [0007](0007-hybrid-search-rrf.md) | Hybrid search (RRF k = 60), accent-insensitive full-text, exact-reference shortcut | accepted; fusion default superseded by 0009 |
 | [0008](0008-retrieval-evaluation.md) | Retrieval evaluation by expected refs, recall@5 and MRR@10 | accepted |
 | [0009](0009-default-search-vector-and-shortcut.md) | Default search is vector + exact-reference shortcut, without full-text | accepted |
-
-Planned: agent with citations.
+| [0010](0010-agent-retrieve-first-verified-citations.md) | Agent with a retrieve-first graph, two tools and verified citations | accepted |

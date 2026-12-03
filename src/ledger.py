@@ -10,10 +10,14 @@ from psycopg.types.json import Jsonb
 
 from src.config import env
 
-# USD per 1 million tokens: (input, output). Checked on 2026-12-02.
-# A model without a price here is refused: cost is never left uncomputed.
-PRICES_PER_MILLION: dict[str, tuple[Decimal, Decimal]] = {
-    "text-embedding-3-small": (Decimal("0.02"), Decimal("0")),
+# USD per 1 million tokens: (input, output, cached input). A model without a price here is
+# refused: cost is never left uncomputed. Cached input is the prompt prefix the API reports
+# as already seen (an agent resends the whole conversation every step).
+PRICES_PER_MILLION: dict[str, tuple[Decimal, Decimal, Decimal]] = {
+    # checked on 2026-12-02
+    "text-embedding-3-small": (Decimal("0.02"), Decimal("0"), Decimal("0.02")),
+    # checked by the user on the OpenAI pricing page on 2026-12-03
+    "gpt-5.4-mini": (Decimal("0.75"), Decimal("4.50"), Decimal("0.075")),
 }
 
 
@@ -21,11 +25,14 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
-def cost(model: str, input_tokens: int, output_tokens: int = 0) -> Decimal:
+def cost(model: str, input_tokens: int, output_tokens: int = 0,
+         cached_input_tokens: int = 0) -> Decimal:
+    """`input_tokens` includes the cached ones, as the API reports it."""
     if model not in PRICES_PER_MILLION:
         raise KeyError(f"Register the price of {model} in src/ledger.py before using it")
-    price_in, price_out = PRICES_PER_MILLION[model]
-    return (price_in * input_tokens + price_out * output_tokens) / Decimal(1_000_000)
+    price_in, price_out, price_cached = PRICES_PER_MILLION[model]
+    return (price_in * (input_tokens - cached_input_tokens) + price_cached * cached_input_tokens
+            + price_out * output_tokens) / Decimal(1_000_000)
 
 
 def _connect():
@@ -47,10 +54,14 @@ def check_budget(estimated_cost: Decimal) -> None:
 
 
 def record(operation: str, model: str, input_tokens: int, output_tokens: int = 0,
-           run_id: str | None = None, details: dict | None = None) -> Decimal:
+           run_id: str | None = None, details: dict | None = None,
+           cached_input_tokens: int = 0) -> Decimal:
     """Write one ledger row. Uses its own autocommit connection so the spend is recorded
-    even if the operation that caused it fails afterwards (the API charges anyway)."""
-    value = cost(model, input_tokens, output_tokens)
+    even if the operation that caused it fails afterwards (the API charges anyway).
+    Cached tokens go into `details` (the table has no column for them)."""
+    value = cost(model, input_tokens, output_tokens, cached_input_tokens)
+    if cached_input_tokens:
+        details = {**(details or {}), "cached_input_tokens": cached_input_tokens}
     with _connect() as conn:
         conn.execute(
             """insert into model_usage
