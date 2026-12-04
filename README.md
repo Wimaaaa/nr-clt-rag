@@ -73,8 +73,9 @@ na extração, uma linha autoexplicativa por faixa de tensão ([Ingestão](#inge
 
 Cada decisão foi medida antes de ficar. Os achados que mais surpreenderam:
 
-- **Dividir o texto pela estrutura da própria norma ganha de janelas de tamanho fixo**: mesmo
-  recall, melhor posição (MRR 0,83 contra 0,74), com metade dos tokens por resposta.
+- **Dividir o texto pela estrutura da própria norma ganha de janelas de tamanho fixo**: nas
+  181 perguntas do gabarito externo, recall@5 de 0,96 contra 0,85, com metade dos tokens
+  por resposta.
 - **A busca híbrida (vetor + full-text) perdeu para a busca só por vetor.** O ranking de
   full-text do Postgres não tem IDF: uma palavra rara pesa o mesmo que uma comum.
 - **Maiúsculas atrapalham o embedding.** A mesma definição ficava em 13º lugar escrita "CESTO
@@ -88,25 +89,38 @@ Cada decisão foi medida antes de ficar. Os achados que mais surpreenderam:
 
 ## Resultados
 
-**Gabarito curado:** 55 perguntas, com as referências esperadas tiradas do texto extraído.
-Por tipo: 19 paráfrases, 28 com o vocabulário da própria norma, 6 que citam uma referência,
-1 cuja resposta não está no corpus e 1 que depende das disposições gerais de um anexo. Por
-fonte: 23 da CLT, 16 da NR-12, 10 da NR-10 e 6 da NR-11. Há ainda 5 perguntas fora do
-escopo. Método na [ADR 0008](docs/adr/pt-br/0008-avaliacao-da-busca.md); tabelas completas
-em [`eval/results.md`](eval/results.md) e [`eval/agent_results.md`](eval/agent_results.md).
+Dois gabaritos, 236 perguntas no total, mais 20 fora do escopo:
+
+- **Externo: 181 perguntas e 15 fora do escopo.** Foram escritas pelo ChatGPT a partir dos
+  PDFs e do HTML originais, sem ver o nosso texto extraído, e cobrem todos os anexos. É o
+  teste principal, descrito mais abaixo.
+- **Curado: 55 perguntas e 5 fora do escopo**, escritas durante o desenvolvimento, com as
+  referências esperadas tiradas do texto extraído.
+  - Por tipo: 19 paráfrases, 28 com o vocabulário da própria norma, 6 que citam uma
+    referência, 1 cuja resposta não está no corpus e 1 que depende das disposições gerais de
+    um anexo.
+  - Por fonte: 23 da CLT, 16 da NR-12, 10 da NR-10 e 6 da NR-11.
+
+Método na [ADR 0008](docs/adr/pt-br/0008-avaliacao-da-busca.md). Tabelas completas:
+
+- busca: [`eval/external_retrieval.md`](eval/external_retrieval.md) e
+  [`eval/results.md`](eval/results.md);
+- agente: [`eval/external_results.md`](eval/external_results.md) e
+  [`eval/agent_results.md`](eval/agent_results.md).
 
 **Busca**, top 5 da busca padrão (vetor + atalho por referência exata), contra as
-alternativas:
+alternativas, nos dois gabaritos:
 
-| chunking | busca | recall@5 | MRR@10 | tokens no top 5 |
-|---|---|---|---|---|
-| **estrutural** | **vetor + atalho por referência** | **0,91** | **0,83** | **764** |
-| estrutural | híbrida (vetor + full-text, RRF) | 0,89 | 0,72 | 1040 |
-| estrutural | só vetor | 0,82 | 0,73 | 752 |
-| estrutural | só full-text | 0,44 | 0,33 | 1341 |
-| fixo, 1000 caracteres | vetor + atalho por referência | 0,91 | 0,74 | 1437 |
+| chunking | busca | externo (181): recall@5 | MRR@10 | tokens no top 5 | curado (55): recall@5 | MRR@10 | tokens no top 5 |
+|---|---|---|---|---|---|---|---|
+| **estrutural** | **vetor + atalho por referência** | **0,96** | **0,87** | **644** | **0,91** | **0,83** | **764** |
+| estrutural | híbrida (vetor + full-text, RRF) | 0,88 | 0,68 | 960 | 0,89 | 0,72 | 1040 |
+| estrutural | só vetor | 0,95 | 0,86 | 645 | 0,82 | 0,73 | 752 |
+| estrutural | só full-text | 0,45 | 0,30 | 1311 | 0,44 | 0,33 | 1341 |
+| fixo, 1000 caracteres | vetor + atalho por referência | 0,85 | 0,72 | 1424 | 0,91 | 0,74 | 1437 |
 
-**Agente** (`gpt-6-luna`, esforço de raciocínio baixo), nas mesmas 55 perguntas:
+**Agente** (`gpt-6-luna`, esforço de raciocínio baixo), nas 55 perguntas do gabarito curado.
+O resultado no gabarito externo está mais abaixo.
 
 | recuperou | citou | citações inválidas | fora do escopo recusadas | chamadas ao modelo / pergunta | USD / pergunta | s / pergunta |
 |---|---|---|---|---|---|---|
@@ -118,23 +132,27 @@ reconhecida pelo texto fixo de recusa, então uma recusa com outras palavras nã
 
 O que esses números dizem e o que não dizem:
 
-- O chunk estrutural empata com a janela fixa em recall e ganha em posição (MRR 0,83 contra
-  0,74), com cerca de metade dos tokens por resposta.
+- O chunk estrutural ganha da janela fixa com cerca de metade dos tokens por resposta. No
+  gabarito externo ganha também em recall (0,96 contra 0,85); no curado empata em recall e
+  ganha em posição (MRR 0,83 contra 0,74).
+- O atalho por referência quase não pesa no gabarito externo (0,96 contra 0,95 só com
+  vetor), que tem poucas perguntas citando artigo ou item. No curado ele vale 0,09 de
+  recall.
 - A busca híbrida perdeu para a vetorial. O `ts_rank_cd` do Postgres não tem IDF: em
   "regras de descanso durante a datilografia", "datilografia" (4 chunks) pesa o mesmo que
   "durante" (88). O RRF premia os chunks em que as duas listas concordam, o que empurrou
   respostas certas para baixo
   ([ADR 0009](docs/adr/pt-br/0009-busca-padrao-vetor-e-atalho.md)). BM25 não está
   disponível no plano gratuito do Supabase.
-- 55 perguntas é pouco: uma pergunta move o recall em 0,018. Os números do agente são de uma
-  execução por pergunta, e a saída do modelo varia entre execuções.
+- No gabarito curado, uma pergunta move o recall em 0,018; no externo, em 0,006. Os números
+  do agente são de uma execução por pergunta, e a saída do modelo varia entre execuções.
 - As 16 perguntas da NR-10 e da NR-11 foram escritas depois de ler o texto extraído, e todas
   acertaram no top 5. Perguntas de quem não leu o texto são mais difíceis: várias das 9
   perguntas do autor sobre CLT e NR-12 revelaram erros reais. É para isso que existe o
   gabarito externo abaixo.
 
-**Gabarito externo.** 181 perguntas mais 15 fora do escopo, escritas pelo ChatGPT a partir
-dos PDFs e do HTML originais ([prompt](eval/external/PROMPT.md)). Cada pergunta traz um
+**Gabarito externo, de ponta a ponta.** 181 perguntas mais 15 fora do escopo, escritas pelo
+ChatGPT a partir dos PDFs e do HTML originais ([prompt](eval/external/PROMPT.md)). Cada pergunta traz um
 trecho literal da fonte. Antes de qualquer execução, cada trecho é procurado nos itens
 extraídos: os 181 foram encontrados no dispositivo que o ChatGPT indicou, sem texto perdido
 na extração. Um modelo avaliador compara a resposta do agente com a resposta do gabarito

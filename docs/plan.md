@@ -74,6 +74,10 @@ the NR-12 diff). Extraction errors do not raise; they show up as worse answers.
   `oos-15` refuse in other words; `oos-13` (OSHA lockout rule) answered 29 CFR 1910.147
   from the model's own knowledge, said so, and cited NR-12 12.11.3, passing the citation
   check. About USD 0.04 per run (agent 0.03, judge 0.01), 6 minutes.
+- Retrieval on the external key, 10 configurations (`python -m src.eval.run --questions
+  eval/external_questions.jsonl --save eval/external_retrieval.md`): structural vector+refs
+  0.96 / 0.87 / 644 tokens; vector alone 0.95 / 0.86; hybrid 0.88 / 0.68; fixed vector+refs
+  0.85 / 0.72 / 1424. Structural beats fixed on recall here (they tie on the curated key).
 
 Code:
 - `python -m src.eval.external check` (no model): every quote matched against the items, in

@@ -75,8 +75,8 @@ extraction, one self-describing row per voltage range ([Ingestion](#ingestion)).
 
 Each decision was measured before it was kept. The findings that surprised most:
 
-- **Chunking by the law's own structure beats fixed windows**: same recall, better rank
-  (MRR 0.83 against 0.74) with half the tokens per answer.
+- **Chunking by the law's own structure beats fixed windows**: on the 181 external
+  questions, recall@5 0.96 against 0.85, with half the tokens per answer.
 - **Hybrid search (vector + full-text) lost to vector search alone.** Postgres full-text
   ranking has no IDF, so a rare word weighs the same as a common one.
 - **Upper case hurts embeddings.** The same definition ranked 13th when written "CESTO
@@ -90,25 +90,37 @@ Each decision was measured before it was kept. The findings that surprised most:
 
 ## Results
 
-**Curated answer key:** 55 questions, with expected provisions taken from the extracted text.
-By kind: 19 paraphrase, 28 using the law's own vocabulary, 6 naming a reference, 1 whose
-answer is not in the corpus and 1 that depends on an annex's general provisions. By source:
-23 CLT, 16 NR-12, 10 NR-10 and 6 NR-11. There are also 5 out-of-scope questions. Method in
-[ADR 0008](docs/adr/0008-retrieval-evaluation.md); full tables in
-[`eval/results.md`](eval/results.md) and [`eval/agent_results.md`](eval/agent_results.md).
+Two answer keys, 236 questions in all, plus 20 out-of-scope ones:
+
+- **External: 181 questions and 15 out of scope.** ChatGPT wrote them from the raw PDFs and
+  HTML, without seeing the extracted text, and they cover every annex. This is the main
+  test, described further down.
+- **Curated: 55 questions and 5 out of scope**, written during development, with expected
+  provisions taken from the extracted text.
+  - By kind: 19 paraphrase, 28 using the law's own vocabulary, 6 naming a reference, 1 whose
+    answer is not in the corpus and 1 that depends on an annex's general provisions.
+  - By source: 23 CLT, 16 NR-12, 10 NR-10 and 6 NR-11.
+
+Method in [ADR 0008](docs/adr/0008-retrieval-evaluation.md). Full tables:
+
+- retrieval: [`eval/external_retrieval.md`](eval/external_retrieval.md) and
+  [`eval/results.md`](eval/results.md);
+- agent: [`eval/external_results.md`](eval/external_results.md) and
+  [`eval/agent_results.md`](eval/agent_results.md).
 
 **Retrieval**, top 5 of the default search (vector + exact-reference shortcut), against the
-alternatives:
+alternatives, on both keys:
 
-| chunking | search | recall@5 | MRR@10 | tokens in top 5 |
-|---|---|---|---|---|
-| **structural** | **vector + reference shortcut** | **0.91** | **0.83** | **764** |
-| structural | hybrid (vector + full-text, RRF) | 0.89 | 0.72 | 1040 |
-| structural | vector only | 0.82 | 0.73 | 752 |
-| structural | full-text only | 0.44 | 0.33 | 1341 |
-| fixed 1000 chars | vector + reference shortcut | 0.91 | 0.74 | 1437 |
+| chunking | search | external (181): recall@5 | MRR@10 | tokens in top 5 | curated (55): recall@5 | MRR@10 | tokens in top 5 |
+|---|---|---|---|---|---|---|---|
+| **structural** | **vector + reference shortcut** | **0.96** | **0.87** | **644** | **0.91** | **0.83** | **764** |
+| structural | hybrid (vector + full-text, RRF) | 0.88 | 0.68 | 960 | 0.89 | 0.72 | 1040 |
+| structural | vector only | 0.95 | 0.86 | 645 | 0.82 | 0.73 | 752 |
+| structural | full-text only | 0.45 | 0.30 | 1311 | 0.44 | 0.33 | 1341 |
+| fixed 1000 chars | vector + reference shortcut | 0.85 | 0.72 | 1424 | 0.91 | 0.74 | 1437 |
 
-**Agent** (`gpt-6-luna`, low reasoning effort), on the same 55 questions:
+**Agent** (`gpt-6-luna`, low reasoning effort), on the 55 curated questions. The external
+key's result is further down.
 
 | retrieved | cited | invalid citations | out of scope refused | model calls / question | USD / question | s / question |
 |---|---|---|---|---|---|---|
@@ -120,21 +132,25 @@ against the fixed refusal text, so a refusal in other words does not count.
 
 What these numbers say and do not say:
 
-- Structural chunks match fixed windows on recall and win on rank (MRR 0.83 against 0.74)
-  with about half the tokens per answer.
+- Structural chunks beat fixed windows with about half the tokens per answer. On the
+  external key they also win on recall (0.96 against 0.85). On the curated key they tie on
+  recall and win on rank (MRR 0.83 against 0.74).
+- The reference shortcut barely matters on the external key (0.96 against 0.95 for vector
+  alone), which has few questions naming an article or item. On the curated key it is worth
+  0.09 of recall.
 - Hybrid search lost to vector search. Postgres `ts_rank_cd` has no IDF: in "regras de
   descanso durante a datilografia", "datilografia" (4 chunks) weighs the same as "durante"
   (88). RRF rewards the chunks both lists agree on, which pushed right answers down
   ([ADR 0009](docs/adr/0009-default-search-vector-and-shortcut.md)). BM25 is not available on
   the free Supabase plan.
-- 55 questions is a small set: one question moves recall by 0.018. The agent figures are one
-  run per question, and model output varies between runs.
+- On the curated key one question moves recall by 0.018; on the external key, by 0.006. The
+  agent figures are one run per question, and model output varies between runs.
 - The 16 NR-10 and NR-11 questions were written after reading the extracted text, and all hit
   in the top 5. Questions from someone who has not read the text are harder: several of the
   user's 9 CLT and NR-12 questions exposed real misses. That is what the external key below
   is for.
 
-**External answer key.** 181 questions plus 15 out-of-scope ones, written by ChatGPT from
+**External answer key, end to end.** 181 questions plus 15 out-of-scope ones, written by ChatGPT from
 the raw PDFs and HTML ([prompt](eval/external/PROMPT.md)). Each question carries a literal
 quote from the source. Before anything runs, each quote is looked up in the extracted items:
 all 181 were found under the provision the writer named, with no text lost by extraction.
