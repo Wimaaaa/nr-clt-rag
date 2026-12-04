@@ -408,3 +408,7 @@ listed in [`AGENTS.md`](AGENTS.md).
 | `docs/plan.md` | state and next steps |
 
 Stack: Python, PostgreSQL 17 + pgvector, OpenAI embeddings and chat models, LangGraph.
+
+## License
+
+Code under the [MIT License](LICENSE). The repository does not redistribute the text of the standards: the download starts from the official sources listed in `data/sources.json`. Brazilian statutes and official acts are not protected by copyright (Law 9.610/98, art. 8, IV). This project is not legal advice.

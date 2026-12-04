@@ -413,3 +413,7 @@ comandos estão em [`AGENTS.md`](AGENTS.md).
 | `docs/plan.md` | estado e próximos passos (em inglês) |
 
 Stack: Python, PostgreSQL 17 + pgvector, embeddings e modelos de chat da OpenAI, LangGraph.
+
+## Licença
+
+Código sob a [licença MIT](LICENSE). O repositório não redistribui o texto das normas: o download parte das fontes oficiais listadas em `data/sources.json`. Textos de lei e atos oficiais não são protegidos por direito autoral (Lei 9.610/98, art. 8º, IV). Este projeto não é assessoria jurídica.
