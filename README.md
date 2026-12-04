@@ -180,6 +180,13 @@ O índice tirava o chunk esperado do top 10 em 11 de 236 perguntas, e ainda em 4
 `REINDEX`. O índice saiu: uma varredura exata de cerca de 2200 vetores leva 15 ms, e a
 avaliação agora mede o que o agente recebe. As respostas erradas foram de 5 para 0.
 
+Depois, uma varredura de parâmetros mediu quanto custa ajustar o índice em vez de removê-lo
+([`eval/hnsw_bench.md`](eval/hnsw_bench.md)): com os padrões do pgvector, um índice novo
+perde 15 das 236 perguntas. Com `m = 32` e `ef_search = 200`, não perde nenhuma e responde
+em 1,8 ms, contra 13 ms da busca exata. Neste tamanho a diferença não compensa a
+complexidade; com um corpus muito maior, essa é a configuração de partida, medida da mesma
+forma.
+
 ## Como funciona
 
 ### Ingestão

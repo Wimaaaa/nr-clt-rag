@@ -100,6 +100,11 @@ two external runs). Ledger total about USD 0.89.
 ## State on 2026-12-04, end of phase 9
 
 **Verified:**
+- HNSW parameter sweep (`scripts/bench_hnsw.py`, `eval/hnsw_bench.md`, ADR 0013 evidence):
+  scratch table, prepared statements off, 236 questions. Defaults (m 16, ef_search 40) lose
+  15 questions, recall@5 0.864; m 32 / ef_construction 128 / ef_search 200 loses none,
+  1.8 ms against 13 ms exact. Decision unchanged: exact search at this size. About
+  USD 0.0001 (question embeddings); the scratch table is dropped after the run.
 - README for publication (`README.md`): three real answers (férias, prato rotativo, zona de
   risco 13,8 kV), retrieval and agent tables, ingestion and agent diagrams (Mermaid),
   limitations, the NotebookLM comparison, how to run. Git history checked for secrets before

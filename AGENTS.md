@@ -34,6 +34,7 @@ python -m tests.test_ref_lookup          # reference parsing cases (no database)
 python -m tests.test_citations           # citation labels and checks (no database)
 python -m tests.test_extraction_nr [--update]   # extraction snapshots and known bugs (no database)
 python -m scripts.usage                  # spend by operation and model
+python -m scripts.bench_hnsw [--save eval/hnsw_bench.md]  # HNSW recall/latency vs exact (scratch table)
 ```
 
 ## Rules

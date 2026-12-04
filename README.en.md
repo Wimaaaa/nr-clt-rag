@@ -179,6 +179,13 @@ The index lost the expected chunk from the top 10 for 11 of 236 questions, and s
 a `REINDEX`. The index is gone: an exact scan of about 2200 vectors takes 15 ms, and the
 evaluation now measures what the agent gets. Wrong answers went from 5 to 0.
 
+A later parameter sweep measured the cost of tuning the index instead of dropping it
+([`eval/hnsw_bench.md`](eval/hnsw_bench.md)): with pgvector's defaults, a fresh index loses
+15 of the 236 questions. With `m = 32` and `ef_search = 200` it loses none and answers in
+1.8 ms, against 13 ms for exact search. At this size the gain does not pay for the extra
+moving parts; with a much larger corpus, that is the configuration to start from, measured
+the same way.
+
 ## How it works
 
 ### Ingestion
